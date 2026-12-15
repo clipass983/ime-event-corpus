@@ -1,10 +1,4 @@
-/**
- * ime-event-corpus — tiny IME Enter guard.
- *
- * The corpus is the product. This guard is a reference implementation whose
- * behavior is pinned by real-device traces in ../traces.
- */
-
+// Reference heuristic tested with synthetic sequences.
 export function isComposingEvent(event) {
   if (!event) return false;
   return Boolean(
@@ -18,14 +12,15 @@ export function isComposingEvent(event) {
 const SELECTION_KEYS = new Set([
   " ",
   "Spacebar",
-  "1", "2", "3", "4", "5", "6", "7", "8", "9",
+  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
 ]);
 
 function isSelectionKey(event) {
   if (!event) return false;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
   if (SELECTION_KEYS.has(event.key)) return true;
-  return /^Digit[1-9]$/.test(event.code || "") ||
-    /^Numpad[1-9]$/.test(event.code || "") ||
+  return /^Digit[0-9]$/.test(event.code || "") ||
+    /^Numpad[0-9]$/.test(event.code || "") ||
     event.code === "Space";
 }
 
@@ -35,14 +30,16 @@ function isSelectionKey(event) {
  * Why stateful: some browsers (notably Safari) fire compositionend before
  * the confirming Enter keydown, so event.isComposing is already false.
  * A short cooldown after a composition that did not end by candidate
- * selection absorbs that Enter. A real Enter after selection passes at once.
+ * selection heuristically absorbs one Enter. Selection is only inferred.
  */
 export function createImeGuard(options = {}) {
   const cooldownMs = options.cooldownMs ?? 50;
   const now = options.now || (() => Date.now());
 
   let composing = false;
-  let suppressEnterUntil = 0;
+  let suppressEnterUntil = -Infinity;
+  const suppressed = new WeakSet();
+  let blurred = false;
   let lastKeydown = null;
 
   return {
@@ -52,23 +49,36 @@ export function createImeGuard(options = {}) {
     handleEvent(event) {
       if (!event) return;
       if (event.type === "compositionstart") {
+        blurred = false;
         composing = true;
+        suppressEnterUntil = -Infinity;
+        lastKeydown = null;
       } else if (event.type === "compositionend") {
+        if (blurred) return;
         composing = false;
-        if (!isSelectionKey(lastKeydown)) {
-          suppressEnterUntil = now() + cooldownMs;
-        }
+        // An Enter already seen during composition needs no second block.
+        suppressEnterUntil = isSelectionKey(lastKeydown) || lastKeydown?.key === "Enter"
+          ? -Infinity : now() + cooldownMs;
+        lastKeydown = null;
       } else if (event.type === "keydown") {
-        lastKeydown = event;
-      } else if (event.type === "blur") {
+        if (composing) lastKeydown = event;
+        if (event.key === "Enter") {
+          if (now() < suppressEnterUntil) suppressed.add(event);
+          suppressEnterUntil = -Infinity;
+        }
+      } else if (event.type === "keyup") {
+        if (event.key === "Enter") suppressEnterUntil = -Infinity;
+        if (isSelectionKey(lastKeydown)) lastKeydown = null;
+      } else if (event.type === "focus" || event.type === "blur") {
+        blurred = event.type === "blur";
         composing = false;
-        suppressEnterUntil = 0;
+        suppressEnterUntil = -Infinity;
         lastKeydown = null;
       }
     },
-    /** True when this keydown is an IME-confirming key, not a real action. */
+    /** True for a likely IME key. */
     isImeKey(event) {
-      if (isComposingEvent(event)) return true;
+      if (suppressed.has(event) || isComposingEvent(event)) return true;
       if (composing) return true;
       if (
         event &&
@@ -85,6 +95,8 @@ export function createImeGuard(options = {}) {
       if (!event || event.type !== "keydown" || event.key !== "Enter") {
         return false;
       }
+      if (event.repeat || event.defaultPrevented || event.altKey) return false;
+      if (!submitOptions.requireCtrlOrMeta && (event.ctrlKey || event.metaKey)) return false;
       if (event.shiftKey && !submitOptions.allowShift) return false;
       if (submitOptions.requireCtrlOrMeta && !(event.ctrlKey || event.metaKey)) {
         return false;
@@ -100,7 +112,7 @@ export function createImeGuard(options = {}) {
  */
 export function attachEnterHandler(element, onSubmit, options = {}) {
   const guard = createImeGuard(options);
-  const tracked = ["compositionstart", "compositionend", "blur"];
+  const tracked = ["compositionstart", "compositionend", "blur", "focus", "keyup"];
   const onTracked = (event) => guard.handleEvent(event);
   const onKeydown = (event) => {
     const submit = guard.shouldSubmitOnEnter(event, options);

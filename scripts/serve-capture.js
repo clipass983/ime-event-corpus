@@ -6,6 +6,6 @@ const port = Number(process.env.PORT || 4173);
 createServer((request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(page);
-}).listen(port, () => {
-  console.log(`capture page: http://localhost:${port}/`);
+}).listen(port, "127.0.0.1", () => {
+  console.log(`capture page: http://127.0.0.1:${port}/`);
 });

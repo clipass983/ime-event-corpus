@@ -1,12 +1,12 @@
 import { readdir, readFile } from "node:fs/promises";
-import { validateTrace } from "../src/replay.js";
+import { validateFile } from "./validate-file.js";
 
 const dir = new URL("../traces/", import.meta.url);
 const files = (await readdir(dir)).filter((name) => name.endsWith(".json"));
 let failed = false;
 for (const file of files) {
-  const trace = JSON.parse(await readFile(new URL(file, dir), "utf8"));
-  const errors = validateTrace(trace);
+  const trace = JSON.parse(await readFile(new URL(encodeURIComponent(file), dir), "utf8"));
+  const errors = validateFile(file, trace);
   if (errors.length) {
     failed = true;
     console.error(`${file}: ${errors.join("; ")}`);

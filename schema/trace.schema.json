@@ -1,1 +1,227 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://github.com/teku-main/ime-event-corpus/schema/trace.schema.json", "title": "IME event trace", "type": "object", "required": ["schemaVersion", "id", "task", "environment", "events"], "properties": {"schemaVersion": {"const": 1}, "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "task": {"type": "string"}, "synthetic": {"type": "boolean", "description": "True for hand-written examples. Real-device traces must omit this or set false."}, "capturedAt": {"type": "string", "format": "date"}, "environment": {"type": "object", "required": ["language", "os", "browser", "ime"], "properties": {"language": {"type": "string"}, "os": {"type": "string"}, "browser": {"type": "string"}, "ime": {"type": "string"}, "device": {"type": "string"}, "keyboard": {"type": "string"}, "userAgent": {"type": "string"}}}, "events": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["t", "type"], "properties": {"t": {"type": "number", "minimum": 0}, "type": {"enum": ["keydown", "keyup", "beforeinput", "input", "compositionstart", "compositionupdate", "compositionend"]}, "key": {"type": "string"}, "code": {"type": "string"}, "keyCode": {"type": "number"}, "isComposing": {"type": "boolean"}, "data": {"type": ["string", "null"]}, "inputType": {"type": "string"}, "valueAfter": {"type": "string"}, "selectionStart": {"type": "number"}, "selectionEnd": {"type": "number"}}}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/teku-main/ime-event-corpus/schema/trace.schema.json",
+  "title": "IME event trace",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "task",
+    "environment",
+    "events"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "synthetic": {
+      "type": "boolean",
+      "description": "True for hand-written examples. Real-device traces must omit this or set false."
+    },
+    "capturedAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "language",
+        "os",
+        "browser",
+        "ime"
+      ],
+      "properties": {
+        "language": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "os": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "browser": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "ime": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "device": {
+          "type": "string"
+        },
+        "keyboard": {
+          "type": "string"
+        },
+        "userAgent": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "type"
+        ],
+        "properties": {
+          "t": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Milliseconds since recording began. Preserve array order on ties."
+          },
+          "type": {
+            "enum": [
+              "keydown",
+              "keyup",
+              "beforeinput",
+              "input",
+              "compositionstart",
+              "compositionupdate",
+              "compositionend",
+              "focus",
+              "blur"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "keyCode": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isComposing": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inputType": {
+            "type": "string"
+          },
+          "valueAfter": {
+            "type": "string",
+            "description": "Legacy v1 post-dispatch replay value. May contain a later frame."
+          },
+          "selectionStart": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "selectionEnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "shiftKey": {
+            "type": "boolean"
+          },
+          "altKey": {
+            "type": "boolean"
+          },
+          "ctrlKey": {
+            "type": "boolean"
+          },
+          "metaKey": {
+            "type": "boolean"
+          },
+          "isTrusted": {
+            "type": "boolean"
+          },
+          "bubbles": {
+            "type": "boolean"
+          },
+          "composed": {
+            "type": "boolean"
+          },
+          "cancelable": {
+            "type": "boolean"
+          },
+          "which": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "location": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "selectionDirection": {
+            "enum": [
+              "forward",
+              "backward",
+              "none"
+            ]
+          },
+          "valueAtEvent": {
+            "type": "string",
+            "description": "v2 textarea value at listener entry, before any pending default action."
+          }
+        },
+        "dependentRequired": {
+          "selectionEnd": [
+            "selectionStart"
+          ]
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "schemaVersion": {
+        "const": 2
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "synthetic"
+    ],
+    "properties": {
+      "events": {
+        "items": {
+          "required": [
+            "valueAtEvent"
+          ],
+          "properties": {
+            "valueAfter": false
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "events": {
+        "items": {
+          "properties": {
+            "valueAtEvent": false
+          }
+        }
+      }
+    }
+  }
+}

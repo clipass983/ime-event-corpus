@@ -1,78 +1,90 @@
 # ime-event-corpus
 
-Real-device IME event traces for CJK input, replay fixtures for CI, and a
-tiny Enter guard whose behavior is pinned by those traces.
+[日本語](README.ja.md) · [Record one trace](CONTRIBUTING.md) · [JSON Schema](schema/trace.schema.json)
 
-Japanese README: [README.ja.md](README.ja.md)
+**Current coverage is zero real recordings and three synthetic v1 examples.**
+The goal is a public set of reproducible IME event sequences for regression
+tests. The examples model Japanese confirmation in two event orders and a
+Korean Space followed by Enter. They establish no browser behavior.
 
-## Why
+## Contribute in one browser
 
-Pressing Enter to confirm an IME conversion must not submit a chat message.
-Everyone knows the rule; nobody can test it. The order of `keydown`,
-`compositionstart/update/end`, `beforeinput`, and `input` — plus
-`isComposing` and the legacy `keyCode 229` — differs across OS, browser,
-IME, and mobile keyboard, and changes between versions. Automated tests
-that call `fill()` never enter the composition path at all.
+Open [capture/index.html](capture/index.html) locally from the downloaded
+repository, or run `npm run capture` and visit the printed loopback URL.
+Choose a task and enter language, OS, browser and IME with versions. Press
+Start, do the task once, then Stop. The textarea allows normal editing.
+Review the JSON for private data before sharing it in a PR under `traces/`.
+See [the checklist](CONTRIBUTING.md) for mobile instructions and what to report.
 
-An AI can explain the general rule. It cannot tell you what a specific
-device actually sent. That evidence is this corpus.
+- 日本語（ja）にほん →「日本」をタップ → 改行
+- 한국어 (ko) 한 입력 후 엔터 한 번
+- 中文 (zh) 输入 nihao，点选「你好」，再按回车
 
-## What is here
+A recording without any keydown events is useful too. We especially need
+Safari confirmation, Korean syllable completion and mobile candidate taps.
 
-- `traces/` — event traces as JSON, one file per environment and task.
-  Files named `synthetic-*` are hand-written examples, clearly marked.
-  Real-device traces are the point; see Contributing.
-- `capture/index.html` — a capture page. Pick a fixed task, type it with
-  your real IME, download the trace JSON. Nothing is uploaded.
-- `src/index.js` — a zero-dependency Enter guard
-  (`createImeGuard`, `attachEnterHandler`, `isComposingEvent`).
-- `src/replay.js` — `validateTrace` and `replayTrace` for CI fixtures.
+## Exercise a handler in CI
 
-## Use the guard
+From the checkout, in a Vitest test with a jsdom environment or a Node ESM
+test with a jsdom document, use a fresh textarea and a trace-specific
+assertion. This example checks the synthetic Safari-like sequence.
 
 ```js
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
 import { attachEnterHandler } from "ime-event-corpus";
+import { replayTrace } from "ime-event-corpus/replay";
 
-const detach = attachEnterHandler(textarea, () => sendMessage());
+const trace = JSON.parse(await readFile("traces/synthetic-safari-ja-confirm-enter.json", "utf8"));
+const box = document.createElement("textarea");
+let t = 0;
+const submissions = [];
+const detach = attachEnterHandler(box, () => submissions.push(t), { now: () => t });
+replayTrace(trace, box, { beforeEvent: record => { t = record.t; } });
+detach();
+assert.deepEqual(submissions, [900]);
 ```
 
-Confirming a conversion with Enter never submits. A real Enter after
-candidate selection submits immediately. Shift+Enter inserts a newline.
-
-## Replay a trace in tests
+With Playwright, serve the module from the test app and run replay in
+the page. Pass the parsed JSON across the boundary. For example, with an
+already loaded app that exposes `/src/replay.js` and a textarea:
 
 ```js
-import { replayTrace } from "ime-event-corpus/replay";
-import trace from "ime-event-corpus/traces/synthetic-safari-ja-confirm-enter.json"
-  with { type: "json" };
-
-replayTrace(trace, textarea);
+await page.locator("textarea").evaluate(async (box, trace) => {
+  const { replayTrace } = await import("/src/replay.js");
+  replayTrace(trace, box);
+}, trace);
+// Assert your app's message count or captured handler log here.
 ```
 
-Replay dispatches synthetic events in the recorded order and restores the
-recorded value and selection. It cannot reproduce trusted events, the
-candidate window, or browser-internal DOM Range behavior. It pins the
-event order and values your handler observes.
+Replay is synchronous. Array order breaks ties in elapsed milliseconds
+(`t`). Inject time into any time-sensitive handler as above. The hook
+doesn't advance browser timers or change event timestamps.
 
-## Contributing a trace (the main contribution)
+- **v2** restores `valueAtEvent` and selection before dispatch, as observed
+  at listener entry. A keydown or beforeinput may precede the edit.
+- **v1** applies optional `valueAfter` and selection after dispatch. Older
+  frame-based captures can contain later edits. Keep their version intact.
+- Use a textarea or selection-capable text input. Replay uses its DOM realm,
+  with Event fallback for missing constructors. It dispatches untrusted
+  events and follows the recording even if a listener cancels an event.
+  There is no native editing, focus transfer, candidate UI, contenteditable
+  range support or guarantee of framework state synchronization.
 
-1. Open `capture/index.html` (or run `npm run capture`).
-2. Fill in your OS, browser, and IME. Pick a task.
-3. Press Start, type only the fixed task text, press Stop.
-4. Download the JSON, put it in `traces/`, and open a pull request.
+## Optional Enter guard
 
-One environment is one pull request. Japanese, Korean, Chinese, Vietnamese,
-dead-key layouts, Gboard, Samsung Keyboard, iOS flick — every environment
-you own is a missing data point. Never type personal information; tasks use
-fixed text only.
+`attachEnterHandler(textarea, onSubmit)` returns a detach function. It
+prevents the default on accepted submits unless `preventDefault: false`.
+Plain Enter is the default. Use `requireCtrlOrMeta: true` for shortcuts
+or `allowShift: true` to permit Shift. Repeats, canceled events and Alt
+are ignored. For manual tracking call `guard.handleEvent` for composition
+start/end, focus, blur, keydown and keyup on one control.
 
-## Honest limits
+The 50 ms cooldown (`cooldownMs`) guesses whether the next Enter confirmed
+composition. A Space or digit held at composition end suggests selection,
+but Space can also cycle candidates. A tap or Korean commit can lack a
+distinguishing key. False sends and missed submits remain possible. The
+guard only handles keydown callbacks. Test native form submission and
+keyboard actions that emit only input events separately.
 
-- The corpus starts small. Its value grows with contributed environments.
-- Synthetic traces are examples, not evidence. They are marked as such.
-- The guard is a reference implementation, not the product. If your
-  framework already handles IME Enter correctly, use the traces to prove it.
-
-## License
-
-MIT
+Zero runtime dependencies. Node 18+ for scripts. MIT.

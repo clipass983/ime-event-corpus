@@ -70,3 +70,53 @@ test("every synthetic trace: confirming Enter blocked, final Enter submits", asy
     assert.deepEqual(submits, name.includes("korean") ? [true] : [false, true], name);
   }
 });
+
+test("repeat, cancellation and shortcut policy", () => {
+  const guard = createImeGuard();
+  for (const key of ["repeat", "defaultPrevented", "ctrlKey", "metaKey", "altKey"])
+    assert.equal(guard.shouldSubmitOnEnter(enter({ [key]: true })), false);
+  for (const key of ["ctrlKey", "metaKey"])
+    assert.equal(guard.shouldSubmitOnEnter(enter({ [key]: true }), { requireCtrlOrMeta: true }), true);
+  assert.equal(guard.shouldSubmitOnEnter(enter(), { requireCtrlOrMeta: true }), false);
+  assert.equal(guard.shouldSubmitOnEnter(enter({ shiftKey: true }), { allowShift: true }), true);
+  assert.equal(guard.shouldSubmitOnEnter(enter({ which: 229 })), false);
+});
+
+const start = { type: "compositionstart" };
+const end = { type: "compositionend" };
+const space = { type: "keydown", key: " " };
+function after(...events) {
+  const guard = createImeGuard({ now: () => 0 });
+  for (const event of events) guard.handleEvent(event);
+  return guard;
+}
+
+test("a fast second Enter passes in either confirmation order", () => {
+  for (const events of [[start, enter(), end], [start, end, { type: "keyup", key: "Enter" }]])
+    assert.equal(after(...events).shouldSubmitOnEnter(enter()), true);
+  for (const keyCode of [13, 229]) {
+    const guard = after(start, end);
+    const first = enter({ keyCode });
+    guard.handleEvent(first);
+    assert.equal(guard.shouldSubmitOnEnter(first), false);
+    assert.equal(guard.shouldSubmitOnEnter(enter()), true);
+  }
+});
+
+test("selection evidence belongs to the active composition and expires on release", () => {
+  for (const events of [[space, start, end], [start, space, end, start, end],
+    [start, space, { type: "keyup", key: " " }, end], [start, { ...space, ctrlKey: true }, end]])
+    assert.equal(after(...events).shouldSubmitOnEnter(enter()), false);
+  for (const code of ["Digit0", "Numpad3", "Space"])
+    assert.equal(after(start, { type: "keydown", key: "Process", code }, end)
+      .shouldSubmitOnEnter(enter()), true);
+});
+
+test("blur clears composition and cooldown even with trailing compositionend", () => {
+  for (const events of [[start], [start, end], [start, space]]) {
+    const guard = after(...events, { type: "blur" }, end, { type: "focus" });
+    assert.equal(guard.composing, false);
+    assert.equal(guard.shouldSubmitOnEnter(enter()), true);
+  }
+  assert.equal(after(start, { type: "blur" }, end).shouldSubmitOnEnter(enter()), true);
+});
