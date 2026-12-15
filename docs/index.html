@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IME Event Corpus — capture</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 760px; padding: 24px 16px 64px; line-height: 1.55; }
+  h1 { font-size: 1.4rem; }
+  label { display: block; font-size: .85rem; margin: 12px 0 4px; }
+  input[type="text"], select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; }
+  textarea { min-height: 96px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button { padding: 10px 16px; font-size: 1rem; margin: 16px 8px 0 0; cursor: pointer; }
+  pre { overflow: auto; max-height: 320px; padding: 12px; background: rgba(127,127,127,.15); font-size: .8rem; }
+  .task { border: 1px solid rgba(127,127,127,.4); border-radius: 8px; padding: 12px 16px; }
+  .muted { opacity: .75; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>IME Event Corpus — capture</h1>
+<p>Record what your real IME actually sends. Nothing is uploaded: the trace is
+generated in this page and downloaded as JSON. Type only the fixed task text,
+never personal information. Review keys, intermediate candidates, timing and
+device details before sharing. Your keyboard may use its own cloud services.</p>
+
+<div class="task">
+  <label for="task">Task</label>
+  <select id="task">
+    <option value="ja-confirm-then-submit">Japanese: type にほん, convert, confirm with Enter, then press Enter again</option>
+    <option value="ja-candidate-select">Japanese: type かんじ, select 漢字 with Space/number, then Enter</option>
+    <option value="ko-select-then-submit">Korean: compose 한, press Space, then press Enter</option>
+    <option value="zh-candidate-select">Chinese: type nihao, pick 你好 from candidates, then Enter</option>
+    <option value="zh-tap-candidate">中文：输入 nihao，点选「你好」，再按回车 / Tap 你好, then Return</option>
+    <option value="ja-tap-candidate">日本語：にほん →「日本」をタップ → 改行 / Tap 日本, then Return</option>
+    <option value="ko-return">한국어：한 입력 후 엔터 한 번 / Compose 한, press Return once</option>
+    <option value="ja-cancel-composition">Cancel: compose あ, then press Escape</option>
+    <option value="ja-backspace-composition">Compose あ then press Backspace during composition</option>
+  </select>
+  <p id="instructions"></p>
+  <p class="muted">Press Start, click the box, do the task, then press Stop.</p>
+</div>
+
+<div class="row">
+  <div><label for="language">Language</label><input id="language" type="text" placeholder="ja / ko / zh-Hans / zh-Hant"></div>
+  <div><label for="os">OS</label><input id="os" type="text" placeholder="macOS 15 / Windows 11 / iOS 19 / Android 16"></div>
+  <div><label for="browser">Browser</label><input id="browser" type="text" placeholder="Safari 19 / Chrome 140 / Firefox 140"></div>
+  <div><label for="ime">IME / keyboard</label><input id="ime" type="text" placeholder="macOS Japanese / MS-IME / Gboard / iOS flick"></div>
+  <div><label for="device">Device (optional)</label><input id="device" type="text" placeholder="MacBook Air M3 / Pixel 9 / iPhone 16"></div>
+  <div><label for="keyboard">Keyboard (optional)</label><input id="keyboard" type="text" placeholder="built-in / external / on-screen"></div>
+</div>
+
+<label for="box">Type here</label>
+<textarea id="box" disabled autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+
+<div>
+  <button id="start" type="button">Start recording</button>
+  <button id="stop" type="button" disabled>Stop</button>
+  <button id="download" type="button" disabled>Download JSON</button>
+  <button id="copy" type="button" disabled>Copy JSON</button>
+</div>
+
+<p id="status" class="muted">Not recording.</p>
+<pre id="out" aria-label="Recorded trace"></pre>
+
+<script>
+const tasks = document.getElementById("task");
+function showTask() {
+  document.getElementById("instructions").textContent = tasks.selectedOptions[0].textContent;
+}
+tasks.addEventListener("change", showTask);
+showTask();
+
+const box = document.getElementById("box");
+const status = document.getElementById("status");
+const out = document.getElementById("out");
+const buttons = {
+  start: document.getElementById("start"),
+  stop: document.getElementById("stop"),
+  download: document.getElementById("download"),
+  copy: document.getElementById("copy"),
+};
+let recording = false;
+let startedAt = 0;
+let events = [];
+let trace;
+const fields = document.querySelectorAll("input, select");
+
+function snapshot(event) {
+  const record = {
+    t: Math.round(performance.now() - startedAt),
+    type: event.type,
+    valueAtEvent: box.value,
+    cancelable: event.cancelable,
+    bubbles: event.bubbles,
+    composed: event.composed,
+    isTrusted: event.isTrusted,
+    selectionDirection: box.selectionDirection,
+    selectionStart: box.selectionStart,
+    selectionEnd: box.selectionEnd,
+  };
+  if (event.type === "keydown" || event.type === "keyup") {
+    record.key = event.key;
+    record.code = event.code;
+    record.keyCode = event.keyCode;
+    record.which = event.which;
+    record.location = event.location;
+    record.isComposing = event.isComposing;
+    if (event.shiftKey) record.shiftKey = true;
+    if (event.ctrlKey) record.ctrlKey = true;
+    if (event.altKey) record.altKey = true;
+    if (event.metaKey) record.metaKey = true;
+    if (event.repeat) record.repeat = true;
+  }
+  if (event.type === "beforeinput" || event.type === "input") {
+    record.data = event.data ?? null;
+    record.inputType = event.inputType;
+    record.isComposing = event.isComposing;
+  }
+  if (event.type.startsWith("composition")) {
+    record.data = event.data ?? "";
+  }
+  return record;
+}
+
+for (const type of ["keydown", "keyup", "beforeinput", "input",
+  "compositionstart", "compositionupdate", "compositionend", "focus", "blur"]) {
+  box.addEventListener(type, (event) => {
+    if (!recording) return;
+    if (event.isTrusted === false) {
+      trace.synthetic = true;
+      trace.id = trace.id.replace(/^device-/, "synthetic-");
+    }
+    events.push(snapshot(event));
+  });
+}
+
+function field(id) {
+  return document.getElementById(id).value.trim();
+}
+
+function buildTrace() {
+  const task = field("task");
+  const slug = [field("browser"), field("os"), field("ime"), task]
+    .join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const environment = {
+    language: field("language"),
+    os: field("os"),
+    browser: field("browser"),
+    ime: field("ime"),
+    target: "textarea",
+  };
+  if (field("device")) environment.device = field("device");
+  if (field("keyboard")) environment.keyboard = field("keyboard");
+  return {
+    schemaVersion: 2,
+    synthetic: false,
+    id: "device-" + slug.slice(0, 140) + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36),
+    task,
+    capturedAt: new Date().toISOString().slice(0, 10),
+    environment,
+    events,
+  };
+}
+
+function render() {
+  out.textContent = recording ? "" : JSON.stringify(trace, null, 2);
+  status.textContent = recording
+    ? `Recording… Complete the task, then press Stop.`
+    : `${events.length} events recorded.`;
+}
+
+buttons.start.addEventListener("click", () => {
+  const language = field("language").split("-")[0].toLowerCase();
+  if (["language", "browser", "os", "ime"].some(id => !field(id)) ||
+      (/^(ja|ko|zh)-/.test(field("task")) && !field("task").startsWith(language + "-"))) {
+    status.textContent = "Enter language (ja, ko or zh for matching tasks), OS, browser and IME.";
+    return;
+  }
+  events = [];
+  trace = buildTrace();
+  for (const el of fields) el.disabled = true;
+  box.disabled = false;
+  box.value = "";
+  recording = true;
+  startedAt = performance.now();
+  buttons.start.disabled = true;
+  buttons.stop.disabled = false;
+  buttons.download.disabled = true;
+  buttons.copy.disabled = true;
+  box.focus();
+  render();
+});
+
+buttons.stop.addEventListener("click", () => {
+  box.blur();
+  recording = false;
+  box.disabled = true;
+  for (const el of fields) el.disabled = false;
+  buttons.start.disabled = false;
+  buttons.stop.disabled = true;
+  const empty = !events.some(e => !["focus", "blur"].includes(e.type));
+  buttons.download.disabled = buttons.copy.disabled = empty;
+  render();
+});
+
+buttons.download.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(trace, null, 2) + "\n"],
+    { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = trace.id + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+});
+
+buttons.copy.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(trace, null, 2));
+  } catch {
+    status.textContent = "Clipboard unavailable. Download JSON or select the preview to copy.";
+    return;
+  }
+  status.textContent = "Copied. Paste it into a new file under traces/ and open a PR.";
+});
+</script>
+</body>
+</html>
