@@ -1,6 +1,6 @@
 # Contribute one real recording
 
-1. Download the repository and open `capture/index.html` in your browser.
+1. Open the [capture page](https://teku-main.github.io/ime-event-corpus/) in your browser.
    No build or account is needed for capture. Alternatively run
    `npm run capture` with Node 18+ on that computer. The URL works only
    on that computer. On phones, transfer the standalone HTML and open it

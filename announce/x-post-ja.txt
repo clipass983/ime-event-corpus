@@ -1,0 +1,8 @@
+変換確定のEnterでチャットが誤送信される問題、テストできますか？
+
+OS・ブラウザ・IMEごとにイベントの順序が違うのに、実機の記録集が世の中に無いので作り始めました。ime-event-corpusです。
+
+あなたの環境の記録を1件ください。固定の課題文を打つだけでJSONができて、PRするだけです。Safari、韓国語、中国語、Gboard、iOSフリック歓迎。
+
+記録ページ: https://teku-main.github.io/ime-event-corpus/
+GitHub: https://github.com/teku-main/ime-event-corpus

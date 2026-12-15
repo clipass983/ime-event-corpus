@@ -1,6 +1,6 @@
 # ime-event-corpus
 
-[日本語](README.ja.md) · [Record one trace](CONTRIBUTING.md) · [JSON Schema](schema/trace.schema.json)
+[日本語](README.ja.md) · [Record one trace](https://teku-main.github.io/ime-event-corpus/) · [JSON Schema](schema/trace.schema.json)
 
 **Current coverage is zero real recordings and three synthetic v1 examples.**
 The goal is a public set of reproducible IME event sequences for regression
@@ -9,8 +9,8 @@ Korean Space followed by Enter. They establish no browser behavior.
 
 ## Contribute in one browser
 
-Open [capture/index.html](capture/index.html) locally from the downloaded
-repository, or run `npm run capture` and visit the printed loopback URL.
+Open the [capture page](https://teku-main.github.io/ime-event-corpus/), or run
+`npm run capture` locally and visit the printed loopback URL.
 Choose a task and enter language, OS, browser and IME with versions. Press
 Start, do the task once, then Stop. The textarea allows normal editing.
 Review the JSON for private data before sharing it in a PR under `traces/`.
