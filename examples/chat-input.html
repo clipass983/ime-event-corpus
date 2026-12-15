@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ime-event-corpus — chat input example</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 640px; padding: 24px 16px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 80px; padding: 10px; font-size: 1rem; }
+</style>
+</head>
+<body>
+<h1>Chat input example</h1>
+<p>Type with an IME, confirm the conversion with Enter (must not send),
+then press Enter again (sends). Shift+Enter inserts a newline.</p>
+<textarea id="box" placeholder="Message…"></textarea>
+<ul id="log"></ul>
+<script type="module">
+import { attachEnterHandler } from "../src/index.js";
+
+const box = document.getElementById("box");
+const log = document.getElementById("log");
+attachEnterHandler(box, () => {
+  const item = document.createElement("li");
+  item.textContent = "sent: " + box.value;
+  log.appendChild(item);
+  box.value = "";
+});
+</script>
+</body>
+</html>
