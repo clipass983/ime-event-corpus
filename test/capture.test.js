@@ -6,7 +6,7 @@ import { webcrypto } from "node:crypto";
 import { validateTrace } from "../src/replay.js";
 
 const html = await readFile(new URL("../capture/index.html", import.meta.url), "utf8");
-function capture() {
+function capture(nav = {}) {
   const ui = {};
   for (const [, id] of html.matchAll(/id="(\w+)"/g)) {
     ui[id] = Object.assign(new EventTarget(), {
@@ -19,10 +19,10 @@ function capture() {
   const fields = ["language", "os", "browser", "ime", "task"].map(id => ui[id]);
   ui.task.selectedOptions = [{ textContent: "Full task on a narrow screen" }];
   ui.task.value = "ko-select-then-submit";
-  for (const id of ["os", "browser", "ime"]) ui[id].value = "synthetic";
+  if (!nav.userAgent) for (const id of ["os", "browser", "ime"]) ui[id].value = "synthetic";
   runInNewContext(html.split("<script>")[1].split("</script>")[0], {
     document: { getElementById: id => ui[id], querySelectorAll: () => fields },
-    crypto: webcrypto, performance: { now: () => 1 }, navigator: { userAgent: "private" },
+    crypto: webcrypto, performance: { now: () => 1 }, navigator: { userAgent: "private", ...nav },
   });
   return ui;
 }
@@ -68,4 +68,17 @@ test("same-tick mobile input snapshots survive stop, metadata edits and restart"
   ui.start.emit("click");
   ui.stop.emit("click");
   assert.equal(JSON.parse(ui.out.textContent).events.length, 2);
+});
+
+test("environment metadata is auto-filled from the browser", () => {
+  const ui = capture({
+    language: "ja-JP",
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.1 Mobile/15E148 Safari/604.1",
+  });
+  assert.equal(ui.language.value, "ja");
+  assert.equal(ui.os.value, "iOS 19.1");
+  assert.equal(ui.browser.value, "Safari 19.1");
+  assert.equal(ui.ime.value, "iOS keyboard");
+  assert.equal(ui.device.value, "iPhone");
+  assert.equal(ui.task.value, "ja-tap-candidate");
 });

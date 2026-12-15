@@ -43,6 +43,8 @@ device details before sharing. Your keyboard may use its own cloud services.</p>
   <p class="muted">Press Start, click the box, do the task, then press Stop.</p>
 </div>
 
+<p class="muted">Environment fields are auto-filled from your browser. Just check
+them, and fix the IME/keyboard only if you use a different one.</p>
 <div class="row">
   <div><label for="language">Language</label><input id="language" type="text" placeholder="ja / ko / zh-Hans / zh-Hant"></div>
   <div><label for="os">OS</label><input id="os" type="text" placeholder="macOS 15 / Windows 11 / iOS 19 / Android 16"></div>
@@ -66,6 +68,64 @@ device details before sharing. Your keyboard may use its own cloud services.</p>
 <pre id="out" aria-label="Recorded trace"></pre>
 
 <script>
+// Auto-fill environment metadata from the browser. The IME itself cannot be
+// detected, so it is a platform default the contributor can correct.
+(function prefillEnvironment() {
+  const ua = navigator.userAgent || "";
+  const lang = (navigator.language || "ja").split("-")[0].toLowerCase();
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (el && !el.value && value) el.value = value;
+  };
+  const version = (pattern) => {
+    const match = ua.match(pattern);
+    return match ? match[1].replace(/_/g, ".") : "";
+  };
+  let os = "", device = "", ime = "", keyboard = "";
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    os = "iOS " + version(/OS ([\d_]+)/);
+    device = /iPad/.test(ua) ? "iPad" : "iPhone";
+    ime = "iOS keyboard";
+    keyboard = "on-screen";
+  } else if (/Android/.test(ua)) {
+    os = "Android " + version(/Android ([\d.]+)/);
+    device = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || "Android device";
+    ime = "on-screen keyboard";
+    keyboard = "on-screen";
+  } else if (/Windows/.test(ua)) {
+    os = /Windows NT 10/.test(ua) ? "Windows 10/11" : "Windows";
+    ime = "Microsoft IME";
+    keyboard = "built-in/external";
+  } else if (/Macintosh|Mac OS X/.test(ua)) {
+    os = "macOS " + version(/Mac OS X ([\d_]+)/);
+    ime = "macOS input source";
+    keyboard = "built-in/external";
+  } else if (/Linux/.test(ua)) {
+    os = "Linux";
+    ime = "system IME";
+    keyboard = "built-in/external";
+  }
+  let browser = "";
+  if (/Edg\//.test(ua)) browser = "Edge " + version(/Edg\/([\d.]+)/);
+  else if (/OPR\//.test(ua)) browser = "Opera " + version(/OPR\/([\d.]+)/);
+  else if (/CriOS\//.test(ua)) browser = "Chrome iOS " + version(/CriOS\/([\d.]+)/);
+  else if (/FxiOS\//.test(ua)) browser = "Firefox iOS " + version(/FxiOS\/([\d.]+)/);
+  else if (/Chrome\//.test(ua)) browser = "Chrome " + version(/Chrome\/([\d.]+)/);
+  else if (/Firefox\//.test(ua)) browser = "Firefox " + version(/Firefox\/([\d.]+)/);
+  else if (/Safari\//.test(ua)) browser = "Safari " + version(/Version\/([\d.]+)/);
+  set("language", ["ja", "ko", "zh"].includes(lang) ? lang : "ja");
+  set("os", os.trim());
+  set("browser", browser.trim());
+  set("ime", ime);
+  set("device", device);
+  set("keyboard", keyboard);
+  // Touch devices get the tap-candidate task by default.
+  const task = document.getElementById("task");
+  if (task && keyboard === "on-screen" && lang === "ja") {
+    task.value = "ja-tap-candidate";
+  }
+})();
+
 const tasks = document.getElementById("task");
 function showTask() {
   document.getElementById("instructions").textContent = tasks.selectedOptions[0].textContent;
