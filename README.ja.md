@@ -1,5 +1,7 @@
 # ime-event-corpus
 
+[English](README.md)
+
 CJK入力の実機IMEイベント列コーパス、CI用リプレイfixture、そしてその
 参考実装のEnterガードです。現在は実機記録が0件、合成例が3件です。
 
