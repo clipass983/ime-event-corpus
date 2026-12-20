@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/teku-main/ime-event-corpus/schema/trace.schema.json",
+  "$id": "https://github.com/clipass983/ime-event-corpus/schema/trace.schema.json",
   "title": "IME event trace",
   "type": "object",
   "required": [

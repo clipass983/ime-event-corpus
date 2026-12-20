@@ -4,5 +4,5 @@ OS・ブラウザ・IMEごとにイベントの順序が違うのに、実機の
 
 あなたの環境の記録を1件ください。固定の課題文を打つだけでJSONができて、PRするだけです。Safari、韓国語、中国語、Gboard、iOSフリック歓迎。
 
-記録ページ: https://teku-main.github.io/ime-event-corpus/
-GitHub: https://github.com/teku-main/ime-event-corpus
+記録ページ: https://clipass983.github.io/ime-event-corpus/
+GitHub: https://github.com/clipass983/ime-event-corpus

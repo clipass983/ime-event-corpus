@@ -4,5 +4,5 @@ Event order differs across OS, browser, and IME — and no corpus of real-device
 
 Contribute one trace from your environment: type a fixed task, download JSON, open a PR. Safari, Korean, Chinese, Gboard, and iOS flick especially wanted.
 
-Capture: https://teku-main.github.io/ime-event-corpus/
-GitHub: https://github.com/teku-main/ime-event-corpus
+Capture: https://clipass983.github.io/ime-event-corpus/
+GitHub: https://github.com/clipass983/ime-event-corpus
