@@ -3,7 +3,7 @@
 [English](README.md)
 
 CJK入力の実機IMEイベント列コーパス、CI用リプレイfixture、そしてその
-参考実装のEnterガードです。現在は実機記録が0件、合成例が3件です。
+参考実装のEnterガードです。現在は実機記録が1件（Chrome 159／Windows 11／Microsoft IME、日本語、56イベント）、合成例が3件です。他の環境はすべて募集中です。
 
 ## なぜ
 
@@ -41,7 +41,7 @@ const detach = attachEnterHandler(textarea, () => sendMessage());
 1. `capture/index.html` を開く（または `npm run capture`）。
 2. 言語（ja）、OS、ブラウザ、IMEとバージョンを記入し、課題を選ぶ。
 3. Startを押し、固定の課題文だけを入力し、Stopを押す。
-4. 途中の文字列、キー、端末情報に個人情報がないか確認し、「Submit via GitHub」を押す。`traces/<id>.json` が入力済みの状態でGitHubが開くので、そのままプルリクエストを出す（ダウンロード不要）。
+4. 途中の文字列、キー、端末情報に個人情報がないか確認し、「Submit via GitHub」を押す。JSONがコピーされ、ファイル名 `traces/<id>.json` 入力済みのGitHub画面が開くので、1回貼り付けてプルリクエストを出す（ダウンロード不要）。
 
 PRに候補の選び方と各Enterの意図を書いてください。日本語で大丈夫です。個人情報は入力しないでください。
 

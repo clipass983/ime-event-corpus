@@ -2,10 +2,12 @@
 
 [日本語](README.ja.md) · [Record one trace](https://clipass983.github.io/ime-event-corpus/) · [JSON Schema](schema/trace.schema.json)
 
-**Current coverage is zero real recordings and three synthetic v1 examples.**
-The goal is a public set of reproducible IME event sequences for regression
-tests. The examples model Japanese confirmation in two event orders and a
-Korean Space followed by Enter. They establish no browser behavior.
+**Current coverage is one real recording and three synthetic examples.**
+The real trace is Japanese on Chrome 159 / Windows 11 / Microsoft IME
+(56 events). The goal is a public set of reproducible IME event sequences
+for regression tests. The synthetic examples model Japanese confirmation
+in two event orders and a Korean Space followed by Enter; they establish
+no browser behavior. Every other environment is still wanted.
 
 ## Contribute in one browser
 
@@ -13,8 +15,10 @@ Open the [capture page](https://clipass983.github.io/ime-event-corpus/), or run
 `npm run capture` locally and visit the printed loopback URL.
 Choose a task and enter language, OS, browser and IME with versions. Press
 Start, do the task once, then Stop. The textarea allows normal editing.
-Review the JSON for private data, then press **Submit via GitHub** to open
-a pull request with `traces/<id>.json` already filled in — no download needed.
+Review the JSON for private data, then press **Submit via GitHub**. It
+copies the JSON and opens GitHub's new-file page with the
+`traces/<id>.json` filename filled in; paste once and open the pull
+request — no download needed.
 See [the checklist](CONTRIBUTING.md) for mobile instructions and what to report.
 
 - 日本語（ja）にほん →「日本」をタップ → 改行
