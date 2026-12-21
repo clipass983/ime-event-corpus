@@ -24,9 +24,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-      - uses: android-actions/setup-android@v3
-      - name: Install emulator + system image
+      - name: Install emulator + system image (preinstalled SDK)
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          ls "$ANDROID_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          java -version 2>&1 | head -2
+          sdkmanager --version
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis_playstore;x86_64"
       - name: Record
@@ -45,12 +49,13 @@ jobs:
         run: |
           rm -rf /tmp/outrepo && mkdir -p /tmp/outrepo/out
           cp -r out/* /tmp/outrepo/out/ 2>/dev/null || true
+          echo "run ${{ github.run_id }}" > /tmp/outrepo/out/run.txt
           cd /tmp/outrepo
           git init -q -b record-output-android
           git config user.name clipasu
           git config user.email donguri5656.san3@gmail.com
           git add -A
-          git commit -qm "android record output run ${{ github.run_id }} attempt ${{ github.run_attempt }}"
+          git commit -q --allow-empty -m "android record output run ${{ github.run_id }} attempt ${{ github.run_attempt }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:record-output-android
       - name: Fail if recording failed
         if: steps.record.outputs.rc != '0'
