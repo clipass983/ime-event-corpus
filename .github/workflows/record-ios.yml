@@ -1,0 +1,95 @@
+name: Record iOS simulator trace
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-ios]
+    paths:
+      - .github/workflows/record-ios.yml
+      - scripts/record/ios/**
+      - "!scripts/record/ios/STATUS.md"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-ios
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: record-ios
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install AXe (simulator taps / accessibility tree)
+        run: |
+          brew install cameroncooke/axe/axe
+          axe --help | head -20
+
+      - name: Install idb (fallback tap tool)
+        continue-on-error: true
+        run: |
+          brew install facebook/fb/idb-companion
+          python3 -m venv /tmp/idb-venv
+          /tmp/idb-venv/bin/pip install fb-idb
+          echo "/tmp/idb-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Record trace on iOS Simulator
+        id: record
+        continue-on-error: true
+        run: python3 scripts/record/ios/record.py
+
+      - name: Validate and commit trace to record-ios
+        if: hashFiles('out/trace.json') != ''
+        run: |
+          npm test
+          npm run validate
+          git config user.name "clipasu"
+          git config user.email "donguri5656.san3@gmail.com"
+          git add traces/simulator/
+          if git diff --cached --quiet; then
+            echo "trace unchanged"
+          else
+            git commit -m "Add iOS simulator ja-tap-candidate trace (automated recording)"
+            git push origin HEAD:record-ios
+          fi
+
+      - name: Upload output artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: record-ios-output
+          path: out/
+          if-no-files-found: warn
+
+      # Artifacts need auth to download; mirror everything (trace, logs,
+      # screenshots, accessibility dumps) to a throwaway orphan branch so
+      # the result can be inspected with a plain git fetch.
+      - name: Push output to record-output-ios branch
+        if: always()
+        run: |
+          mkdir -p out
+          echo "run ${{ github.run_id }} attempt ${{ github.run_attempt }} sha ${{ github.sha }}" > out/run.txt
+          rm -rf /tmp/ob && mkdir -p /tmp/ob
+          cp -R out /tmp/ob/out
+          cd /tmp/ob
+          git init -q -b record-output-ios
+          git config user.name "clipasu"
+          git config user.email "donguri5656.san3@gmail.com"
+          git add -A
+          git commit -q -m "record-ios output run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:record-output-ios
+
+      - name: Fail if recording did not succeed
+        if: steps.record.outcome != 'success'
+        run: |
+          cat out/result.json || true
+          exit 1
