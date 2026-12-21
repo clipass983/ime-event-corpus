@@ -1,0 +1,131 @@
+name: Record Windows IME traces
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-windows]
+    paths:
+      - .github/workflows/record-windows.yml
+      - scripts/record/windows/**
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-windows
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # Space-separated languages to record, in order. ja must succeed;
+      # ko/zh are best-effort extras added once ja is proven.
+      RECORD_LANGS: "ja"
+      OUT_DIR: out
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare output directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          node --version | Tee-Object out/versions.log
+          Get-CimInstance Win32_OperatingSystem |
+            Format-List Caption, Version, BuildNumber |
+            Tee-Object -Append out/versions.log
+          foreach ($exe in @(
+            'C:\Program Files\Google\Chrome\Application\chrome.exe',
+            'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')) {
+            if (Test-Path $exe) {
+              "$exe version $((Get-Item $exe).VersionInfo.ProductVersion)" |
+                Tee-Object -Append out/versions.log
+            } else {
+              "$exe MISSING" | Tee-Object -Append out/versions.log
+            }
+          }
+
+      - name: Get AutoHotkey (portable v1)
+        shell: pwsh
+        run: ./scripts/record/windows/get-autohotkey.ps1 -OutDir out
+
+      - name: Install IME and record traces
+        shell: pwsh
+        run: |
+          $langTags = @{ ja = 'ja-JP'; ko = 'ko-KR'; zh = 'zh-CN' }
+          foreach ($lang in ($env:RECORD_LANGS -split '\s+' | Where-Object { $_ })) {
+            Write-Output "===== language $lang ====="
+            ./scripts/record/windows/setup-ime.ps1 -Language $langTags[$lang] -OutDir out
+            Write-Output "setup-ime $lang exit: $LASTEXITCODE"
+            foreach ($browser in @('chrome', 'edge')) {
+              Write-Output "----- record $browser $lang -----"
+              node scripts/record/windows/record.mjs --browser $browser --lang $lang
+              Write-Output "record $browser $lang exit: $LASTEXITCODE"
+            }
+          }
+          Get-ChildItem out | Format-Table Name, Length -AutoSize
+
+      - name: Validate recorded traces
+        shell: pwsh
+        run: |
+          $traces = Get-ChildItem out -Filter 'vm-*.json' -ErrorAction SilentlyContinue
+          if ($traces) {
+            Copy-Item $traces.FullName traces/vm/
+            npm run validate 2>&1 | Tee-Object out/validate.log
+            "validate exit: $LASTEXITCODE" | Tee-Object -Append out/validate.log
+            npm test 2>&1 | Tee-Object -Append out/validate.log
+            "test exit: $LASTEXITCODE" | Tee-Object -Append out/validate.log
+          } else {
+            'no vm-*.json traces recorded' | Tee-Object out/validate.log
+          }
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: record-windows-out
+          path: out/
+          if-no-files-found: warn
+
+      # Artifacts/logs need auth to read; mirror out/ to a public branch so
+      # results (including failures) can be fetched with plain git.
+      - name: Push results to record-output-windows branch
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p out
+          ls -la out || true
+          rm -rf "$RUNNER_TEMP/outrepo"
+          mkdir -p "$RUNNER_TEMP/outrepo"
+          cp -r out "$RUNNER_TEMP/outrepo/out"
+          cd "$RUNNER_TEMP/outrepo"
+          git init -b record-output-windows
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "record-windows run ${{ github.run_id }} attempt ${{ github.run_attempt }} (${{ github.sha }})"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:record-output-windows
+
+      - name: Require Chrome Japanese trace
+        shell: pwsh
+        run: |
+          $resultPath = 'out/result-chrome-ja.json'
+          if (-not (Test-Path $resultPath)) {
+            Write-Output 'FAIL: no result-chrome-ja.json'
+            exit 1
+          }
+          $result = Get-Content $resultPath -Raw | ConvertFrom-Json
+          $result | ConvertTo-Json -Depth 5
+          if (-not $result.success) {
+            Write-Output "FAIL: Chrome ja recording did not succeed: $($result.failure)"
+            exit 1
+          }
+          Write-Output "OK: $($result.id) ($($result.events) events)"
