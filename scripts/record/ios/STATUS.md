@@ -17,8 +17,9 @@ on-screen keyboard, and land it in `traces/simulator/`.
   `http://127.0.0.1:8000/capture/` and opened in Simulator Safari with
   `simctl openurl`. Locale `ja` makes the page pre-fill the environment
   fields and select the `ja-tap-candidate` task by itself.
-- All input is HID taps / flick swipes on the simulator screen via AXe
-  (`axe tap` / `axe swipe`, idb as fallback): tap Start, flick
+- All input is HID taps / flick swipes on the simulator screen via idb
+  (`idb ui tap` / `idb ui swipe`; AXe input was refused in CI, so AXe is
+  used for `describe-ui` only): tap Start, flick
   な←（に)・は↓（ほ)・わ↑（ん), tap the 日本 candidate, tap 改行， tap Stop,
   tap Copy JSON. No JS is evaluated in the page; no synthetic events.
 - Before recording, a calibration textarea page verifies the flick
@@ -40,5 +41,24 @@ on-screen keyboard, and land it in `traces/simulator/`.
 
 ## Status
 
-- 2026-12-21: first implementation pushed to `record-ios`; awaiting first
-  Actions run result.
+- 2026-12-21: **working.** Run 3 (50797765340) recorded
+  `traces/simulator/simulator-safari-26-5-ios-26-5-ios-keyboard-ja-tap-candidate.json`
+  (iPhone 17 simulator, iOS 26.5, Safari 26.5; 30 events, all
+  `isTrusted: true`) and committed it to `record-ios`; `npm test` and
+  `npm run validate` pass.
+- Unlike the iOS 18.7 real-device trace (no composition events), iOS 26.5
+  Safari fires `compositionstart/update/end` with
+  `insertCompositionText`; the candidate tap arrives as
+  `deleteCompositionText` + `insertFromComposition` with no keydown.
+- Event timestamps include automation pauses (seconds between steps);
+  ordering and payloads are the real keyboard's.
+- Runs 1-2 failed and were fixed: (1) Safari web content is not in the
+  accessibility tree, so page buttons are located by Vision-framework OCR
+  of screenshots (`ocr.swift`, strict standalone-label matching so
+  instruction text mentioning 記録開始/停止 is not tapped); (2) candidate
+  AX labels carry a reading suffix (`日本, ニチヨウビノニチ、…`), matched
+  by the part before the comma.
+- Re-running: push to `record-ios` touching the workflow or
+  `scripts/record/ios/**` (except this file), or dispatch the workflow
+  manually. A re-record overwrites the same deterministic trace id when
+  the simulator iOS/Safari version is unchanged.
