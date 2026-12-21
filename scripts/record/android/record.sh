@@ -42,16 +42,27 @@ echo no | avdmanager create avd -n emu -k "system-images;android-34;google_apis_
 CFG="$ANDROID_AVD_HOME/emu.avd/config.ini"
 { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=8192M"; echo "hw.cpu.ncore=4"; echo "hw.keyboard=no"; } >> "$CFG"
 python3 -m http.server 8000 --bind 127.0.0.1 >"$OUT/http.log" 2>&1 &
-log "booting emulator"
-nohup emulator -avd emu -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-  -accel on -memory 4096 -cores 4 -no-snapshot -wipe-data >"$OUT/emulator.log" 2>&1 &
-adb wait-for-device
-for i in $(seq 1 90); do
-  B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+mkdir -p "$HOME/.android"
+[ -f "$HOME/.android/adbkey" ] || "$ADB_BIN" keygen "$HOME/.android/adbkey" >/dev/null 2>&1
+"$ADB_BIN" start-server >/dev/null 2>&1
+B=""
+for attempt in 1 2; do
+  log "booting emulator (attempt $attempt)"
+  nohup emulator -avd emu -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
+    -accel on -memory 4096 -cores 4 -no-snapshot -wipe-data -no-metrics >"$OUT/emulator.log" 2>&1 &
+  EMU_PID=$!
+  adb wait-for-device
+  for i in $(seq 1 90); do
+    B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    [ "$B" = 1 ] && break
+    if ! kill -0 $EMU_PID 2>/dev/null; then log "emulator process died"; break; fi
+    [ $((i % 6)) = 0 ] && log "boot wait $i boot_completed=${B:-?} state=$(adb get-state 2>&1)"
+    sleep 5
+  done
   [ "$B" = 1 ] && break
-  if ! pgrep -f "emulator -avd emu" >/dev/null; then log "emulator process died"; break; fi
-  [ $((i % 6)) = 0 ] && log "boot wait $i boot_completed=${B:-?}"
-  sleep 5
+  log "boot attempt $attempt failed; restarting adb + emulator"
+  kill $EMU_PID 2>/dev/null; sleep 3; "$ADB_BIN" kill-server >/dev/null 2>&1; sleep 2
+  "$ADB_BIN" start-server >/dev/null 2>&1
 done
 kv boot_completed "${B:-timeout}"
 if [ "${B:-}" != 1 ]; then tail -n 80 "$OUT/emulator.log" >&2; exit 1; fi
