@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>record wrapper</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  #bar { display: flex; height: 120px; }
+  #bar button { flex: 1; font-size: 20px; }
+  #state { height: 60px; font-size: 18px; overflow: hidden; background: #eee; }
+  iframe { width: 100%; height: calc(100vh - 180px); border: 0; }
+</style>
+<div id="bar">
+  <button id="exp">EXP</button>
+  <button id="start-tap">START-TAP</button>
+  <button id="start-confirm">START-CONFIRM</button>
+  <button id="stop">STOP</button>
+</div>
+<div id="state">loading</div>
+<iframe id="cap" src="/capture/"></iframe>
+<script>
+// Automation shell around the real capture page. It only does what CDP was
+// allowed to do: set metadata fields, click Start/Stop, read #out, and
+// report field/box values. Text input itself comes from adb taps/keyevents
+// into the real keyboard app; nothing here synthesizes composition events.
+const q = new URLSearchParams(location.search);
+const cap = document.getElementById("cap");
+const doc = () => cap.contentDocument;
+function set(id, v) {
+  const e = doc().getElementById(id);
+  e.value = v;
+  e.dispatchEvent(new Event("input", { bubbles: true }));
+  e.dispatchEvent(new Event("change", { bubbles: true }));
+}
+document.getElementById("exp").onclick = () => {
+  const e = doc().getElementById("keyboard");
+  e.value = "";
+  e.focus();
+};
+function start(task) {
+  set("language", "ja");
+  set("os", q.get("os") || "");
+  set("browser", q.get("browser") || "");
+  set("ime", q.get("ime") || "Gboard (Japanese)");
+  set("device", q.get("device") || "Android Emulator (google_apis_playstore x86_64)");
+  set("keyboard", "on-screen");
+  set("task", task);
+  doc().getElementById("start").click();
+}
+document.getElementById("start-tap").onclick = () => start("ja-tap-candidate");
+document.getElementById("start-confirm").onclick = () => start("ja-confirm-then-submit");
+document.getElementById("stop").onclick = async () => {
+  doc().getElementById("stop").click();
+  await new Promise(r => setTimeout(r, 500));
+  await fetch("/__save", { method: "POST", body: doc().getElementById("out").textContent });
+};
+setInterval(async () => {
+  try {
+    const d = doc();
+    if (!d || !d.getElementById("box")) return;
+    const state = {
+      keyboard: d.getElementById("keyboard").value,
+      box: d.getElementById("box").value,
+      task: d.getElementById("task").value,
+      status: d.getElementById("status").textContent,
+      outLength: d.getElementById("out").textContent.length,
+      active: d.activeElement && d.activeElement.id,
+    };
+    document.getElementById("state").textContent = JSON.stringify(state);
+    await fetch("/__state", { method: "POST", body: JSON.stringify(state) });
+  } catch {}
+}, 500);
+</script>

@@ -38,7 +38,7 @@ def main():
     if cmd == "checked":
         needle = sys.argv[3]
         for n in nodes:
-            if needle in (n.get("text", "") or ""):
+            if needle.lower() in (n.get("text", "") or "").lower():
                 print(n.get("checked")); return
         sys.exit(1)
     if cmd == "find":
@@ -48,7 +48,7 @@ def main():
         hits = []
         for n in nodes:
             v = n.get(attr, "") or ""
-            if (needle in v) if contains else (v == needle):
+            if (needle.lower() in v.lower()) if contains else (v.lower() == needle.lower()):
                 b = bounds(n.get("bounds"))
                 if b[2] > b[0] and b[3] > b[1]:
                     hits.append((b, n))
