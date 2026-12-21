@@ -18,10 +18,12 @@
    The page sends no trace. Your keyboard, synced clipboard and download
    folder may have their own data policies. Discard and repeat if private
    data appears. Never edit the event sequence to match expectations.
-5. Download JSON or copy the preview into `traces/<id>.json` using the
-   exact id inside the file. Keep the generated version and flags.
-   Add the file in a PR, including via GitHub's file upload UI. CI runs
-   `npm test` and `npm run validate`. One environment per PR is enough.
+5. Press **Submit via GitHub**: it opens GitHub's new-file editor with
+   `traces/<id>.json` already filled in, so you only propose the file and
+   create the pull request. Downloading the JSON or copying the preview
+   into `traces/<id>.json` yourself also works. Keep the generated version
+   and flags. CI runs `npm test` and `npm run validate`. One environment
+   per PR is enough.
 
 ## PR notes (日本語・한국어・中文 welcome)
 

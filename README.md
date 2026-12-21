@@ -13,7 +13,8 @@ Open the [capture page](https://clipass983.github.io/ime-event-corpus/), or run
 `npm run capture` locally and visit the printed loopback URL.
 Choose a task and enter language, OS, browser and IME with versions. Press
 Start, do the task once, then Stop. The textarea allows normal editing.
-Review the JSON for private data before sharing it in a PR under `traces/`.
+Review the JSON for private data, then press **Submit via GitHub** to open
+a pull request with `traces/<id>.json` already filled in — no download needed.
 See [the checklist](CONTRIBUTING.md) for mobile instructions and what to report.
 
 - 日本語（ja）にほん →「日本」をタップ → 改行

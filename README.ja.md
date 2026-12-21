@@ -41,7 +41,7 @@ const detach = attachEnterHandler(textarea, () => sendMessage());
 1. `capture/index.html` を開く（または `npm run capture`）。
 2. 言語（ja）、OS、ブラウザ、IMEとバージョンを記入し、課題を選ぶ。
 3. Startを押し、固定の課題文だけを入力し、Stopを押す。
-4. 途中の文字列、キー、端末情報に個人情報がないか確認し、JSONをダウンロードして `traces/` に置き、プルリクエストを出す。
+4. 途中の文字列、キー、端末情報に個人情報がないか確認し、「Submit via GitHub」を押す。`traces/<id>.json` が入力済みの状態でGitHubが開くので、そのままプルリクエストを出す（ダウンロード不要）。
 
 PRに候補の選び方と各Enterの意図を書いてください。日本語で大丈夫です。個人情報は入力しないでください。
 

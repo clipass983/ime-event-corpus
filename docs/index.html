@@ -21,8 +21,8 @@
 </head>
 <body>
 <h1>IME Event Corpus — capture</h1>
-<p>Record what your real IME actually sends. Nothing is uploaded: the trace is
-generated in this page and downloaded as JSON. Type only the fixed task text,
+<p>Record what your real IME actually sends. Nothing is uploaded by this page: the trace is
+generated here, and only sent if you submit it on GitHub or share the JSON yourself. Type only the fixed task text,
 never personal information. Review keys, intermediate candidates, timing and
 device details before sharing. Your keyboard may use its own cloud services.</p>
 
@@ -50,7 +50,290 @@ them, and fix the IME/keyboard only if you use a different one.</p>
   <div><label for="os">OS</label><input id="os" type="text" placeholder="macOS 15 / Windows 11 / iOS 19 / Android 16"></div>
   <div><label for="browser">Browser</label><input id="browser" type="text" placeholder="Safari 19 / Chrome 140 / Firefox 140"></div>
   <div><label for="ime">IME / keyboard</label><input id="ime" type="text" placeholder="macOS Japanese / MS-IME / Gboard / iOS flick"></div>
-  <div><label for="device">Device (optional)</label><input id="device" type="text" placeholder="MacBook Air M3 / Pixel 9 / iPhone 16"></div>
+  <div><label for="device">Device (optional)</label><input id="device" type="text" list="device-list" autocomplete="off" placeholder="Start typing: iPhone 16 / Pixel 9 / MacBook Air M3">
+  <datalist id="device-list">
+    <option value="iPhone SE (1st generation)"></option>
+    <option value="iPhone SE (2nd generation)"></option>
+    <option value="iPhone SE (3rd generation)"></option>
+    <option value="iPhone 8"></option>
+    <option value="iPhone 8 Plus"></option>
+    <option value="iPhone X"></option>
+    <option value="iPhone XR"></option>
+    <option value="iPhone XS"></option>
+    <option value="iPhone XS Max"></option>
+    <option value="iPhone 11"></option>
+    <option value="iPhone 11 Pro"></option>
+    <option value="iPhone 11 Pro Max"></option>
+    <option value="iPhone 12"></option>
+    <option value="iPhone 12 mini"></option>
+    <option value="iPhone 12 Pro"></option>
+    <option value="iPhone 12 Pro Max"></option>
+    <option value="iPhone 13"></option>
+    <option value="iPhone 13 mini"></option>
+    <option value="iPhone 13 Pro"></option>
+    <option value="iPhone 13 Pro Max"></option>
+    <option value="iPhone 14"></option>
+    <option value="iPhone 14 Pro"></option>
+    <option value="iPhone 14 Pro Max"></option>
+    <option value="iPhone 15"></option>
+    <option value="iPhone 15 Pro"></option>
+    <option value="iPhone 15 Pro Max"></option>
+    <option value="iPhone 16"></option>
+    <option value="iPhone 16e"></option>
+    <option value="iPhone 16 Pro"></option>
+    <option value="iPhone 16 Pro Max"></option>
+    <option value="iPhone 17"></option>
+    <option value="iPhone 17e"></option>
+    <option value="iPhone 17 Pro"></option>
+    <option value="iPhone 17 Pro Max"></option>
+    <option value="iPhone 18"></option>
+    <option value="iPhone 18e"></option>
+    <option value="iPhone 18 Pro"></option>
+    <option value="iPhone 18 Pro Max"></option>
+    <option value="iPhone Air"></option>
+    <option value="iPhone 16 Plus"></option>
+    <option value="iPhone 15 Plus"></option>
+    <option value="iPhone 14 Plus"></option>
+    <option value="iPad (9th generation)"></option>
+    <option value="iPad (10th generation)"></option>
+    <option value="iPad (11th generation)"></option>
+    <option value="iPad mini 6"></option>
+    <option value="iPad mini 7"></option>
+    <option value="iPad Air M1"></option>
+    <option value="iPad Air M2"></option>
+    <option value="iPad Air M3"></option>
+    <option value="iPad Pro M1"></option>
+    <option value="iPad Pro M2"></option>
+    <option value="iPad Pro M4"></option>
+    <option value="MacBook Air M1"></option>
+    <option value="MacBook Air M2"></option>
+    <option value="MacBook Air M3"></option>
+    <option value="MacBook Air M4"></option>
+    <option value="MacBook Pro 13-inch M1"></option>
+    <option value="MacBook Pro 13-inch M2"></option>
+    <option value="MacBook Pro 14-inch M1 Pro"></option>
+    <option value="MacBook Pro 14-inch M2 Pro"></option>
+    <option value="MacBook Pro 14-inch M3"></option>
+    <option value="MacBook Pro 14-inch M4"></option>
+    <option value="MacBook Pro 16-inch M1 Pro"></option>
+    <option value="MacBook Pro 16-inch M2 Pro"></option>
+    <option value="MacBook Pro 16-inch M3 Pro"></option>
+    <option value="MacBook Pro 16-inch M4 Pro"></option>
+    <option value="MacBook (Intel)"></option>
+    <option value="iMac M1"></option>
+    <option value="iMac M3"></option>
+    <option value="iMac M4"></option>
+    <option value="Mac mini M1"></option>
+    <option value="Mac mini M2"></option>
+    <option value="Mac mini M4"></option>
+    <option value="Mac Studio"></option>
+    <option value="Google Pixel 6"></option>
+    <option value="Google Pixel 6a"></option>
+    <option value="Google Pixel 6 Pro"></option>
+    <option value="Google Pixel 7"></option>
+    <option value="Google Pixel 7a"></option>
+    <option value="Google Pixel 7 Pro"></option>
+    <option value="Google Pixel 8"></option>
+    <option value="Google Pixel 8a"></option>
+    <option value="Google Pixel 8 Pro"></option>
+    <option value="Google Pixel 9"></option>
+    <option value="Google Pixel 9a"></option>
+    <option value="Google Pixel 9 Pro"></option>
+    <option value="Google Pixel 9 Pro XL"></option>
+    <option value="Google Pixel 9 Pro Fold"></option>
+    <option value="Google Pixel 10"></option>
+    <option value="Google Pixel 10a"></option>
+    <option value="Google Pixel 10 Pro"></option>
+    <option value="Google Pixel 10 Pro XL"></option>
+    <option value="Google Pixel 10 Pro Fold"></option>
+    <option value="Google Pixel 11"></option>
+    <option value="Google Pixel 11a"></option>
+    <option value="Google Pixel 11 Pro"></option>
+    <option value="Google Pixel 11 Pro XL"></option>
+    <option value="Google Pixel 11 Pro Fold"></option>
+    <option value="Google Pixel Fold"></option>
+    <option value="Google Pixel Tablet"></option>
+    <option value="Samsung Galaxy S21"></option>
+    <option value="Samsung Galaxy S21+"></option>
+    <option value="Samsung Galaxy S21 Ultra"></option>
+    <option value="Samsung Galaxy S21 FE"></option>
+    <option value="Samsung Galaxy S22"></option>
+    <option value="Samsung Galaxy S22+"></option>
+    <option value="Samsung Galaxy S22 Ultra"></option>
+    <option value="Samsung Galaxy S22 FE"></option>
+    <option value="Samsung Galaxy S23"></option>
+    <option value="Samsung Galaxy S23+"></option>
+    <option value="Samsung Galaxy S23 Ultra"></option>
+    <option value="Samsung Galaxy S23 FE"></option>
+    <option value="Samsung Galaxy S24"></option>
+    <option value="Samsung Galaxy S24+"></option>
+    <option value="Samsung Galaxy S24 Ultra"></option>
+    <option value="Samsung Galaxy S24 FE"></option>
+    <option value="Samsung Galaxy S25"></option>
+    <option value="Samsung Galaxy S25+"></option>
+    <option value="Samsung Galaxy S25 Ultra"></option>
+    <option value="Samsung Galaxy S25 FE"></option>
+    <option value="Samsung Galaxy S26"></option>
+    <option value="Samsung Galaxy S26+"></option>
+    <option value="Samsung Galaxy S26 Ultra"></option>
+    <option value="Samsung Galaxy S26 FE"></option>
+    <option value="Samsung Galaxy Z Fold3"></option>
+    <option value="Samsung Galaxy Z Flip3"></option>
+    <option value="Samsung Galaxy Z Fold4"></option>
+    <option value="Samsung Galaxy Z Flip4"></option>
+    <option value="Samsung Galaxy Z Fold5"></option>
+    <option value="Samsung Galaxy Z Flip5"></option>
+    <option value="Samsung Galaxy Z Fold6"></option>
+    <option value="Samsung Galaxy Z Flip6"></option>
+    <option value="Samsung Galaxy Z Fold7"></option>
+    <option value="Samsung Galaxy Z Flip7"></option>
+    <option value="Samsung Galaxy A25"></option>
+    <option value="Samsung Galaxy A35"></option>
+    <option value="Samsung Galaxy A55"></option>
+    <option value="Samsung Galaxy A54"></option>
+    <option value="Samsung Galaxy Note20"></option>
+    <option value="Samsung Galaxy Note20 Ultra"></option>
+    <option value="Samsung Galaxy Tab S9"></option>
+    <option value="Samsung Galaxy Tab S10"></option>
+    <option value="Sony Xperia 1 III"></option>
+    <option value="Sony Xperia 1 IV"></option>
+    <option value="Sony Xperia 1 V"></option>
+    <option value="Sony Xperia 1 VI"></option>
+    <option value="Sony Xperia 1 VII"></option>
+    <option value="Sony Xperia 5 III"></option>
+    <option value="Sony Xperia 5 IV"></option>
+    <option value="Sony Xperia 5 V"></option>
+    <option value="Sony Xperia 10 III"></option>
+    <option value="Sony Xperia 10 IV"></option>
+    <option value="Sony Xperia 10 V"></option>
+    <option value="Sony Xperia 10 VI"></option>
+    <option value="Sony Xperia Ace III"></option>
+    <option value="Sony Xperia Pro-I"></option>
+    <option value="Sharp AQUOS sense6"></option>
+    <option value="Sharp AQUOS R6"></option>
+    <option value="Sharp AQUOS sense7"></option>
+    <option value="Sharp AQUOS R7"></option>
+    <option value="Sharp AQUOS sense8"></option>
+    <option value="Sharp AQUOS R8"></option>
+    <option value="Sharp AQUOS sense9"></option>
+    <option value="Sharp AQUOS R9"></option>
+    <option value="Sharp AQUOS sense10"></option>
+    <option value="Sharp AQUOS R10"></option>
+    <option value="Sharp AQUOS wish3"></option>
+    <option value="Sharp AQUOS wish4"></option>
+    <option value="Sharp AQUOS zero6"></option>
+    <option value="Fujitsu arrows We"></option>
+    <option value="Fujitsu arrows We2"></option>
+    <option value="Fujitsu arrows N"></option>
+    <option value="Fujitsu arrows Alpha"></option>
+    <option value="Xiaomi 12"></option>
+    <option value="Xiaomi 12 Pro"></option>
+    <option value="Xiaomi 12 Ultra"></option>
+    <option value="Xiaomi 13"></option>
+    <option value="Xiaomi 13 Pro"></option>
+    <option value="Xiaomi 13 Ultra"></option>
+    <option value="Xiaomi 14"></option>
+    <option value="Xiaomi 14 Pro"></option>
+    <option value="Xiaomi 14 Ultra"></option>
+    <option value="Xiaomi 15"></option>
+    <option value="Xiaomi 15 Pro"></option>
+    <option value="Xiaomi 15 Ultra"></option>
+    <option value="Xiaomi Redmi Note 11"></option>
+    <option value="Xiaomi Redmi Note 11 Pro"></option>
+    <option value="Xiaomi Redmi Note 12"></option>
+    <option value="Xiaomi Redmi Note 12 Pro"></option>
+    <option value="Xiaomi Redmi Note 13"></option>
+    <option value="Xiaomi Redmi Note 13 Pro"></option>
+    <option value="Xiaomi Redmi Note 14"></option>
+    <option value="Xiaomi Redmi Note 14 Pro"></option>
+    <option value="POCO F5"></option>
+    <option value="POCO F6"></option>
+    <option value="POCO F7"></option>
+    <option value="POCO X6 Pro"></option>
+    <option value="POCO X7 Pro"></option>
+    <option value="OPPO Reno9 A"></option>
+    <option value="OPPO Reno10 Pro"></option>
+    <option value="OPPO Reno11 A"></option>
+    <option value="OPPO Reno13 A"></option>
+    <option value="OPPO Find X6 Pro"></option>
+    <option value="OPPO Find X7 Ultra"></option>
+    <option value="OPPO Find X8"></option>
+    <option value="OPPO Find N3 Flip"></option>
+    <option value="OPPO A79"></option>
+    <option value="OnePlus 10"></option>
+    <option value="OnePlus 10 Pro"></option>
+    <option value="OnePlus 11"></option>
+    <option value="OnePlus 11 Pro"></option>
+    <option value="OnePlus 12"></option>
+    <option value="OnePlus 12 Pro"></option>
+    <option value="OnePlus 13"></option>
+    <option value="OnePlus 13 Pro"></option>
+    <option value="OnePlus Nord 4"></option>
+    <option value="OnePlus Open"></option>
+    <option value="Nothing Phone (1)"></option>
+    <option value="Nothing Phone (2)"></option>
+    <option value="Nothing Phone (2a)"></option>
+    <option value="Nothing Phone (3)"></option>
+    <option value="Nothing Phone (3a)"></option>
+    <option value="ASUS Zenfone 9"></option>
+    <option value="ASUS Zenfone 10"></option>
+    <option value="ASUS Zenfone 11"></option>
+    <option value="ASUS ROG Phone 6"></option>
+    <option value="ASUS ROG Phone 7"></option>
+    <option value="ASUS ROG Phone 8"></option>
+    <option value="ASUS ROG Phone 9"></option>
+    <option value="Motorola moto g53"></option>
+    <option value="Motorola moto g64"></option>
+    <option value="Motorola moto g85"></option>
+    <option value="Motorola edge 40"></option>
+    <option value="Motorola edge 50"></option>
+    <option value="Motorola razr 50"></option>
+    <option value="Huawei P60 Pro"></option>
+    <option value="Huawei Mate 60 Pro"></option>
+    <option value="Honor Magic6 Pro"></option>
+    <option value="Honor Magic7 Pro"></option>
+    <option value="vivo X100 Pro"></option>
+    <option value="vivo X200 Pro"></option>
+    <option value="realme GT 6"></option>
+    <option value="Windows PC (desktop)"></option>
+    <option value="Windows laptop"></option>
+    <option value="Linux PC"></option>
+    <option value="Chromebook"></option>
+    <option value="Microsoft Surface Pro 9"></option>
+    <option value="Microsoft Surface Pro 10"></option>
+    <option value="Microsoft Surface Pro 11"></option>
+    <option value="Microsoft Surface Laptop 5"></option>
+    <option value="Microsoft Surface Laptop 6"></option>
+    <option value="Microsoft Surface Laptop 7"></option>
+    <option value="Microsoft Surface Go 3"></option>
+    <option value="Microsoft Surface Go 4"></option>
+    <option value="Lenovo ThinkPad X1 Carbon"></option>
+    <option value="Lenovo ThinkPad T14"></option>
+    <option value="Lenovo ThinkPad X13"></option>
+    <option value="Lenovo IdeaPad"></option>
+    <option value="Lenovo Yoga"></option>
+    <option value="Dell XPS 13"></option>
+    <option value="Dell XPS 15"></option>
+    <option value="Dell Inspiron"></option>
+    <option value="Dell Latitude"></option>
+    <option value="HP Pavilion"></option>
+    <option value="HP Envy"></option>
+    <option value="HP Spectre"></option>
+    <option value="HP EliteBook"></option>
+    <option value="ASUS Zenbook"></option>
+    <option value="ASUS Vivobook"></option>
+    <option value="ASUS ROG laptop"></option>
+    <option value="Acer Swift"></option>
+    <option value="Acer Aspire"></option>
+    <option value="MSI laptop"></option>
+    <option value="Dynabook"></option>
+    <option value="Fujitsu LIFEBOOK"></option>
+    <option value="Fujitsu FMV"></option>
+    <option value="NEC LAVIE"></option>
+    <option value="Panasonic Let's Note"></option>
+    <option value="VAIO"></option>
+    <option value="Mouse Computer PC"></option>
+  </datalist></div>
   <div><label for="keyboard">Keyboard (optional)</label><input id="keyboard" type="text" placeholder="built-in / external / on-screen"></div>
 </div>
 
@@ -62,6 +345,7 @@ them, and fix the IME/keyboard only if you use a different one.</p>
   <button id="stop" type="button" disabled>Stop</button>
   <button id="download" type="button" disabled>Download JSON</button>
   <button id="copy" type="button" disabled>Copy JSON</button>
+  <button id="submit" type="button" disabled>Submit via GitHub</button>
 </div>
 
 <p id="status" class="muted">Not recording.</p>
@@ -141,6 +425,7 @@ const buttons = {
   stop: document.getElementById("stop"),
   download: document.getElementById("download"),
   copy: document.getElementById("copy"),
+  submit: document.getElementById("submit"),
 };
 let recording = false;
 let startedAt = 0;
@@ -250,6 +535,7 @@ buttons.start.addEventListener("click", () => {
   buttons.stop.disabled = false;
   buttons.download.disabled = true;
   buttons.copy.disabled = true;
+  buttons.submit.disabled = true;
   box.focus();
   render();
 });
@@ -262,7 +548,7 @@ buttons.stop.addEventListener("click", () => {
   buttons.start.disabled = false;
   buttons.stop.disabled = true;
   const empty = !events.some(e => !["focus", "blur"].includes(e.type));
-  buttons.download.disabled = buttons.copy.disabled = empty;
+  buttons.download.disabled = buttons.copy.disabled = buttons.submit.disabled = empty;
   render();
 });
 
@@ -284,6 +570,26 @@ buttons.copy.addEventListener("click", async () => {
     return;
   }
   status.textContent = "Copied. Paste it into a new file under traces/ and open a PR.";
+});
+
+buttons.submit.addEventListener("click", async () => {
+  const json = JSON.stringify(trace, null, 2) + "\n";
+  const filename = trace.id + ".json";
+  const base = "https://github.com/clipass983/ime-event-corpus/new/main/traces";
+  const url = `${base}?filename=${encodeURIComponent(filename)}&value=${encodeURIComponent(json)}`;
+  if (url.length <= 7500) {
+    open(url, "_blank", "noopener");
+    status.textContent = "GitHub opened with the trace filled in. Review it, then choose \u201cPropose new file\u201d and create the pull request.";
+    return;
+  }
+  // Too long for a prefilled URL: open the empty form and hand over via clipboard.
+  open(`${base}?filename=${encodeURIComponent(filename)}`, "_blank", "noopener");
+  try {
+    await navigator.clipboard.writeText(json);
+    status.textContent = "Trace is long, so it was copied instead. Paste it into the GitHub editor that just opened.";
+  } catch {
+    status.textContent = "Trace is long and clipboard is unavailable. Use Download JSON and upload the file on GitHub.";
+  }
 });
 </script>
 </body>

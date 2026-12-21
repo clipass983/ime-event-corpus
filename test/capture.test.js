@@ -20,9 +20,11 @@ function capture(nav = {}) {
   ui.task.selectedOptions = [{ textContent: "Full task on a narrow screen" }];
   ui.task.value = "ko-select-then-submit";
   if (!nav.userAgent) for (const id of ["os", "browser", "ime"]) ui[id].value = "synthetic";
+  ui.opened = [];
   runInNewContext(html.split("<script>")[1].split("</script>")[0], {
     document: { getElementById: id => ui[id], querySelectorAll: () => fields },
     crypto: webcrypto, performance: { now: () => 1 }, navigator: { userAgent: "private", ...nav },
+    open: (url) => { ui.opened.push(url); },
   });
   return ui;
 }
@@ -42,7 +44,7 @@ test("capture requires matching metadata and disallows focus-only exports", () =
   ui.start.emit("click");
   assert.ok(ui.language.disabled);
   ui.stop.emit("click");
-  assert.ok(ui.download.disabled && ui.copy.disabled);
+  assert.ok(ui.download.disabled && ui.copy.disabled && ui.submit.disabled);
 });
 
 test("same-tick mobile input snapshots survive stop, metadata edits and restart", () => {
@@ -63,6 +65,14 @@ test("same-tick mobile input snapshots survive stop, metadata edits and restart"
   assert.deepEqual(trace.events.map(e => [e.type, e.valueAtEvent, e.selectionStart]),
     [["focus", "", 0], ["beforeinput", "", 0], ["input", "한", 1], ["blur", "한", 1]]);
   assert.equal(ui.download.disabled, false);
+  assert.equal(ui.submit.disabled, false);
+  ui.submit.emit("click");
+  assert.equal(ui.opened.length, 1);
+  const submitUrl = new URL(ui.opened[0]);
+  assert.equal(submitUrl.origin + submitUrl.pathname,
+    "https://github.com/clipass983/ime-event-corpus/new/main/traces");
+  assert.equal(submitUrl.searchParams.get("filename"), trace.id + ".json");
+  assert.deepEqual(JSON.parse(submitUrl.searchParams.get("value")), trace);
   ui.copy.emit("click");
   assert.match(ui.status.textContent, /Clipboard unavailable/);
   ui.start.emit("click");
@@ -81,4 +91,16 @@ test("environment metadata is auto-filled from the browser", () => {
   assert.equal(ui.ime.value, "iOS keyboard");
   assert.equal(ui.device.value, "iPhone");
   assert.equal(ui.task.value, "ja-tap-candidate");
+});
+
+test("device field suggests models and the Pages copy stays in sync", async () => {
+  assert.match(html, /<input id="device"[^>]*list="device-list"/);
+  const options = [...html.matchAll(/<option value="([^"]+)"><\/option>/g)].map(m => m[1]);
+  assert.ok(options.length >= 250, `only ${options.length} device suggestions`);
+  for (const model of ["iPhone 16 Pro", "Google Pixel 9", "Samsung Galaxy S25 Ultra",
+    "Sony Xperia 1 VI", "MacBook Air M3", "Windows PC (desktop)"]) {
+    assert.ok(options.includes(model), `missing ${model}`);
+  }
+  const pages = await readFile(new URL("../docs/index.html", import.meta.url), "utf8");
+  assert.equal(pages, html);
 });
