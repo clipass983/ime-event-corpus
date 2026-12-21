@@ -11,7 +11,15 @@ function capture(nav = {}) {
   for (const [, id] of html.matchAll(/id="(\w+)"/g)) {
     ui[id] = Object.assign(new EventTarget(), {
       value: "", selectionStart: 0, selectionEnd: 0, selectionDirection: "none",
-      emit(type, props) { this.dispatchEvent(Object.assign(new Event(type), props)); },
+      emit(type, props = {}) {
+        const event = new Event(type);
+        const { isTrusted, ...rest } = props;
+        Object.assign(event, rest);
+        if (isTrusted !== undefined) {
+          Object.defineProperty(event, "isTrusted", { value: isTrusted });
+        }
+        this.dispatchEvent(event);
+      },
       focus() { this.emit("focus"); },
       blur() { this.emit("blur"); },
     });
