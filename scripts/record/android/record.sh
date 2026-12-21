@@ -115,6 +115,14 @@ fi
 snap gboard-layout3
 tap_text gboard-layout3 "Done" || true
 sleep 2; snap gboard-after
+if tap_desc gboard-after "Edit"; then
+  sleep 2; snap gboard-edit
+  # delete/remove affordance next to English (US) row, if present
+  tap_desc gboard-edit "Remove English" || tap_desc gboard-edit "Delete English" || tap_desc gboard-edit "Remove" || true
+  sleep 2; snap gboard-edit2
+  tap_text gboard-edit2 "Remove" || tap_text gboard-edit2 "Delete" || tap_text gboard-edit2 "OK" || true
+  sleep 2; snap gboard-after-edit
+fi
 
 # ---------- Chrome FRE, then capture page via CDP ----------
 log "=== Chrome"
@@ -173,6 +181,7 @@ experiment(){ # tap|key
   sleep 4
   snap "kb-focus-$1"
   for t in "Got it" "OK" "Not now" "No thanks"; do tap_text "kb-focus-$1" "$t" && break; done
+  sleep 2
   if [ "$1" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
   sleep 2; snap "exp-$1"
   kv "exp_$1_value" "$(field_val)"
@@ -181,10 +190,11 @@ METHOD=""
 experiment tap
 if field_val | has_kana; then METHOD=tap; fi
 if [ -z "$METHOD" ]; then
-  log "no kana; switching language via globe key and retrying"
-  cdp 'document.getElementById("keyboard").focus()' >/dev/null; sleep 2; tap_row3 0.30; sleep 1; snap after-globe
-  tap_text after-globe "日本語" contains || true
-  sleep 1; snap after-lang-switch
+  log "no kana; switching language via long-press space"
+  snap before-lang-switch
+  adb shell input swipe 594 2184 594 2184 900; sleep 2; snap after-globe
+  tap_text after-globe "日本語" contains || tap_text after-globe "Japanese" contains || true
+  sleep 2; snap after-lang-switch
   experiment tap
   if field_val | has_kana; then METHOD=tap; fi
 fi
@@ -210,7 +220,6 @@ cdp "(()=>{const s=(id,v)=>{const e=document.getElementById(id);e.value=v;e.disp
 cdp 'document.getElementById("start").click(); document.getElementById("status").textContent'
 sleep 2
 snap rec-start; kv rec_start_box "$(box_val)"
-refresh_kb
 if [ "$METHOD" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
 sleep 2; snap rec-typed; kv rec_typed_box "$(box_val)"
 if [ "$CANDIDATE_TAP" = yes ]; then
