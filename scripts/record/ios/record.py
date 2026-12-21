@@ -39,17 +39,17 @@ def log(*args):
     LOG.flush()
 
 
-def run(cmd, timeout=120, check=False):
+def run(cmd, timeout=120, check=False, quiet=False):
     log("$", " ".join(str(c) for c in cmd))
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         log("  TIMEOUT")
         return 124, "", "timeout"
-    if p.stdout.strip():
-        log("  out:", p.stdout.strip()[:2000])
+    if p.stdout.strip() and not quiet:
+        log("  out:", p.stdout.strip()[:600])
     if p.stderr.strip():
-        log("  err:", p.stderr.strip()[:2000])
+        log("  err:", p.stderr.strip()[:600])
     if check and p.returncode != 0:
         raise RuntimeError(f"command failed: {cmd}")
     return p.returncode, p.stdout, p.stderr
@@ -157,12 +157,13 @@ class UI:
         self.shot_n = 0
 
     def describe(self, tag):
-        rc, out, _ = run(["axe", "describe-ui", "--udid", self.udid], timeout=60)
+        rc, out, _ = run(["axe", "describe-ui", "--udid", self.udid], timeout=60, quiet=True)
         (OUT / f"describe-{tag}.json").write_text(out, encoding="utf-8")
         self.elements = parse_elements(out)
         for e in self.elements:
-            if e["w"] >= 300 and e["h"] >= 600:
+            if e["type"] == "Application" and e["w"] > 0:
                 self.screen = (e["w"], e["h"])
+                break
         summary = "\n".join(
             f"{e['type']!r} label={e['label']!r} value={e['value']!r} "
             f"frame=({e['x']:.0f},{e['y']:.0f},{e['w']:.0f}x{e['h']:.0f})"
@@ -179,12 +180,12 @@ class UI:
 
     def tap(self, x, y, what=""):
         log(f"tap {what} ({x:.0f},{y:.0f})")
-        rc, _, _ = run(["axe", "tap", "-x", str(round(x)), "-y", str(round(y)),
-                        "--udid", self.udid], timeout=60)
+        rc, _, _ = run(["idb", "ui", "tap", "--udid", self.udid,
+                        str(round(x)), str(round(y))], timeout=60)
         if rc != 0:
-            log("axe tap failed, trying idb")
-            run(["idb", "ui", "tap", "--udid", self.udid,
-                 str(round(x)), str(round(y))], timeout=60)
+            log("idb tap failed, trying axe")
+            run(["axe", "tap", "-x", str(round(x)), "-y", str(round(y)),
+                 "--udid", self.udid], timeout=60)
         time.sleep(0.6)
 
     def tap_el(self, e, what=""):
@@ -192,15 +193,16 @@ class UI:
 
     def swipe(self, x1, y1, x2, y2, duration=0.15, what=""):
         log(f"swipe {what} ({x1:.0f},{y1:.0f})->({x2:.0f},{y2:.0f}) {duration}s")
-        rc, _, _ = run(["axe", "swipe", "--start-x", str(round(x1)),
-                        "--start-y", str(round(y1)), "--end-x", str(round(x2)),
-                        "--end-y", str(round(y2)), "--duration", str(duration),
-                        "--udid", self.udid], timeout=60)
+        rc, _, _ = run(["idb", "ui", "swipe", "--udid", self.udid,
+                        str(round(x1)), str(round(y1)),
+                        str(round(x2)), str(round(y2)),
+                        "--duration", str(duration)], timeout=60)
         if rc != 0:
-            log("axe swipe failed, trying idb")
-            run(["idb", "ui", "swipe", "--udid", self.udid,
-                 str(round(x1)), str(round(y1)), str(round(x2)), str(round(y2)),
-                 "--duration", str(duration)], timeout=60)
+            log("idb swipe failed, trying axe")
+            run(["axe", "swipe", "--start-x", str(round(x1)),
+                 "--start-y", str(round(y1)), "--end-x", str(round(x2)),
+                 "--end-y", str(round(y2)), "--duration", str(duration),
+                 "--udid", self.udid], timeout=60)
         time.sleep(0.5)
 
     def find(self, labels, exact=True):
@@ -278,6 +280,13 @@ def parse_elements(text):
 KANA_KEYS = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"]
 
 
+def find_candidate(ui):
+    for e in ui.elements:
+        if e["label"].split(",")[0].strip() == "日本":
+            return e
+    return None
+
+
 def keyboard_kind(ui):
     labels = [e["label"] for e in ui.elements]
     if sum(1 for k in KANA_KEYS if k in labels) >= 6:
@@ -346,14 +355,15 @@ def calibrate(ui, udid):
         time.sleep(3)
         ui.describe(f"cal{i}-page")
         ui.screenshot(f"cal{i}-page")
-        box = ui.find_value("calibrate here")
-        if box:
-            ui.tap_el(box, "calibrate textarea")
-        else:
+        kind = None
+        for tap_try in range(4):
             w, _ = ui.screen
-            ui.tap(w / 2, 220, "calibrate textarea fallback")
-        time.sleep(1.5)
-        kind = ensure_japanese_keyboard(ui, f"cal{i}")
+            ui.tap(w / 2, 220, "calibrate textarea")
+            time.sleep(1.5)
+            kind = ensure_japanese_keyboard(ui, f"cal{i}")
+            if kind:
+                break
+            log(f"cal{i}: keyboard not up yet (try {tap_try})")
         ui.screenshot(f"cal{i}-keyboard")
         if not kind:
             RESULT["notes"].append(f"cal{i}: no Japanese keyboard")
@@ -362,7 +372,7 @@ def calibrate(ui, udid):
         time.sleep(1.5)
         ui.describe(f"cal{i}-typed")
         ui.screenshot(f"cal{i}-typed")
-        cand = ui.find(["日本"])
+        cand = find_candidate(ui)
         text_ok = ui.find_value("にほん") is not None
         log(f"cal{i}: kind={kind} dist={dist} dur={duration} "
             f"candidate={'yes' if cand else 'no'} text_nihon={text_ok}")
@@ -375,6 +385,69 @@ def calibrate(ui, udid):
         RESULT["notes"].append(
             f"cal{i}: kind={kind} dist={dist} dur={duration} no 日本/にほん")
     raise RuntimeError("calibration failed: could not type にほん / no 日本 candidate")
+
+
+# ----------------------------------------------------------------------- OCR
+# Safari web content is absent from the accessibility tree, so page buttons
+# are located by OCR-ing screenshots (Vision framework, ocr.swift). This is
+# only for finding where to tap; input remains HID taps on the real keyboard.
+OCR_BIN = "/tmp/ime-ocr"
+
+
+def build_ocr():
+    rc, _, _ = run(["swiftc", "-O", "-o", OCR_BIN,
+                    str(Path(__file__).parent / "ocr.swift")], timeout=300)
+    RESULT["ocr_built"] = rc == 0
+    return rc == 0
+
+
+def ocr(ui, tag):
+    path = ui.screenshot(tag)
+    rc, out, _ = run([OCR_BIN, str(path)], timeout=60, quiet=True)
+    items = []
+    for line in out.splitlines():
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        w, h = ui.screen
+        items.append({"text": d["text"], "cx": d["cx"] * w, "cy": d["cy"] * h,
+                      "conf": d.get("conf", 0)})
+    (OUT / f"ocr-{tag}.txt").write_text(
+        "\n".join(f"{i['text']!r} @ ({i['cx']:.0f},{i['cy']:.0f})" for i in items),
+        encoding="utf-8")
+    log(f"ocr[{tag}]:", [(i["text"], round(i["cx"]), round(i["cy"])) for i in items][:30])
+    return items
+
+
+def ocr_find(items, needle):
+    """Find needle in OCR items; tolerate spaces / split observations."""
+    norm = lambda t: t.replace(" ", "").replace("　", "")
+    # prefer a standalone button label over instruction sentences that
+    # merely mention the same word (e.g. 「記録開始」を押し…)
+    for i in items:
+        if norm(i["text"]) == needle:
+            return i
+    for i in items:
+        if needle in norm(i["text"]) and len(norm(i["text"])) <= len(needle) + 3:
+            return i
+    for i in items:
+        if needle in norm(i["text"]):
+            return i
+    # split across neighbouring items on roughly the same line
+    items = sorted(items, key=lambda i: (round(i["cy"] / 20), i["cx"]))
+    for a in range(len(items)):
+        joined, group = "", []
+        for b in range(a, min(a + 6, len(items))):
+            if abs(items[b]["cy"] - items[a]["cy"]) > 25:
+                break
+            joined += norm(items[b]["text"])
+            group.append(items[b])
+            if needle in joined:
+                return {"text": joined,
+                        "cx": sum(g["cx"] for g in group) / len(group),
+                        "cy": items[a]["cy"]}
+    return None
 
 
 # ------------------------------------------------------------------- capture
@@ -400,56 +473,32 @@ def record(ui, udid, kind, dist, duration):
     simctl("openurl", udid, "http://127.0.0.1:8000/capture/")
     time.sleep(4)
     ui.describe("capture-page")
-    ui.screenshot("capture-page")
 
-    # task select should already be ja-tap-candidate (ja locale); fix if not
-    task_el = ui.find_value("にほん")
-    if task_el and "タップ" not in task_el["value"] and "タップ" not in task_el["label"]:
-        RESULT["notes"].append("task select not ja-tap-candidate, trying picker")
-        ui.tap_el(task_el, "task select")
-        time.sleep(1.5)
-        ui.describe("task-picker")
-        ui.screenshot("task-picker")
-        opt = None
-        for e in ui.elements:
-            if "タップ" in e["label"] or "Tap 日本" in e["label"]:
-                opt = e
-                break
-        if opt:
-            ui.tap_el(opt, "task option ja-tap-candidate")
-            time.sleep(1)
-            done = find_button(ui, ["完了", "Done"])
-            if done:
-                ui.tap_el(done, "picker done")
-                time.sleep(1)
-
+    # Scroll until the Start button （記録開始） is on screen (OCR-located).
     RESULT["stage"] = "capture-start"
     start = None
-    for i in range(6):
-        ui.describe(f"capture-find-start{i}")
-        start = find_button(ui, ["記録開始", "Start recording"])
-        if start:
+    for i in range(8):
+        items = ocr(ui, f"capture-scroll{i}")
+        start = ocr_find(items, "記録開始")
+        if start and start["cy"] < ui.screen[1] - 120:
             break
+        start = None
         scroll_down(ui)
     if not start:
-        ui.screenshot("no-start-button")
-        raise RuntimeError("Start button not found")
-    ui.tap_el(start, "Start")
+        raise RuntimeError("Start button （記録開始） not found via OCR")
+    ui.tap(start["cx"], start["cy"], "記録開始 Start")
     time.sleep(2)
     ui.describe("after-start")
     ui.screenshot("after-start")
     if keyboard_kind(ui) is None:
         # keyboard did not appear from programmatic focus; tap the textarea
-        box = None
-        for e in ui.elements:
-            if "Text" in e["type"] and e["h"] > 60:
-                box = e
-                break
-        if box:
-            ui.tap_el(box, "textarea")
+        items = ocr(ui, "after-start-ocr")
+        label = ocr_find(items, "ここに入力")
+        if label:
+            ui.tap(label["cx"], label["cy"] + 70, "textarea")
         else:
             w, _ = ui.screen
-            ui.tap(w / 2, 300, "textarea fallback")
+            ui.tap(w / 2, 320, "textarea fallback")
         time.sleep(1.5)
     kind2 = ensure_japanese_keyboard(ui, "record")
     if not kind2:
@@ -462,7 +511,7 @@ def record(ui, udid, kind, dist, duration):
     time.sleep(1.5)
     ui.describe("typed")
     ui.screenshot("typed")
-    cand = ui.find(["日本"])
+    cand = find_candidate(ui)
     if cand:
         ui.tap_el(cand, "candidate 日本")
     elif RESULT.get("candidate_frame"):
@@ -485,68 +534,75 @@ def record(ui, udid, kind, dist, duration):
     ui.screenshot("after-return")
 
     RESULT["stage"] = "capture-stop"
-    stop = find_button(ui, ["停止", "Stop"])
-    kb_top = min([e["y"] for e in ui.elements if e["label"] in KANA_KEYS],
-                 default=10**9)
-    if stop and stop["cy"] > kb_top - 30:
-        stop = None  # covered by keyboard
+    # Dismiss keyboard via the accessory-bar 完了 (topmost 完了, right side),
+    # then OCR-locate the 停止 button.
+    dones = [e for e in ui.elements if e["label"] == "完了"]
+    if dones:
+        ui.tap_el(min(dones, key=lambda e: e["y"]), "完了 dismiss keyboard")
+        time.sleep(1.2)
+    stop = None
+    for i in range(8):
+        items = ocr(ui, f"find-stop{i}")
+        start2 = ocr_find(items, "記録開始")
+        stop = ocr_find(items, "停止")
+        if stop and start2 and abs(stop["cy"] - start2["cy"]) > 40:
+            stop = None  # instruction text mentioning 停止, not the button
+        if stop and stop["cy"] < ui.screen[1] - 110:
+            break
+        if start2 and start2["cy"] < ui.screen[1] - 110:
+            # button row visible but 停止 OCR missed: it sits right of Start
+            stop = {"cx": start2["cx"] + 90, "cy": start2["cy"]}
+            RESULT["notes"].append("停止 located relative to 記録開始")
+            break
+        stop = None
+        scroll_down(ui)
     if not stop:
-        done = find_button(ui, ["完了", "Done"])
-        if done:
-            ui.tap_el(done, "dismiss keyboard")
-            time.sleep(1.2)
-        for i in range(6):
-            ui.describe(f"find-stop{i}")
-            stop = find_button(ui, ["停止", "Stop"])
-            if stop:
-                break
-            scroll_down(ui)
-    if not stop:
-        ui.screenshot("no-stop-button")
-        raise RuntimeError("Stop button not found")
-    ui.tap_el(stop, "Stop")
+        raise RuntimeError("Stop button （停止） not found via OCR")
+    ui.tap(stop["cx"], stop["cy"], "停止 Stop")
     time.sleep(1.5)
     ui.describe("after-stop")
     ui.screenshot("after-stop")
 
     RESULT["stage"] = "extract-clipboard"
-    copy_btn = None
-    for i in range(4):
-        copy_btn = find_button(ui, ["JSONをコピー", "Copy JSON"])
-        if copy_btn:
+    raw = None
+    for i in range(6):
+        items = ocr(ui, f"find-copy{i}")
+        copy_btn = ocr_find(items, "JSONをコピー") or ocr_find(items, "をコピー")
+        if copy_btn and copy_btn["cy"] < ui.screen[1] - 110:
+            ui.tap(copy_btn["cx"], copy_btn["cy"], "JSONをコピー Copy")
+            time.sleep(1.5)
+            ui.screenshot("after-copy")
+            rc, out, _ = simctl("pbpaste", udid)
+            (OUT / "clipboard.txt").write_text(out, encoding="utf-8")
+            try:
+                raw = json.loads(out)
+                log("clipboard JSON ok, id:", raw.get("id"))
+            except Exception as e:
+                log("clipboard not JSON:", e)
             break
         scroll_down(ui)
-        ui.describe(f"find-copy{i}")
-    raw = None
-    if copy_btn:
-        ui.tap_el(copy_btn, "Copy JSON")
-        time.sleep(1.5)
-        ui.screenshot("after-copy")
-        rc, out, _ = simctl("pbpaste", udid)
-        (OUT / "clipboard.txt").write_text(out, encoding="utf-8")
-        try:
-            raw = json.loads(out)
-            log("clipboard JSON ok, id:", raw.get("id"))
-        except Exception as e:
-            log("clipboard not JSON:", e)
     if raw is None:
         RESULT["stage"] = "extract-download"
-        dl = find_button(ui, ["JSONをダウンロード", "Download JSON"])
-        if dl:
-            ui.tap_el(dl, "Download JSON")
-            time.sleep(2)
-            ui.describe("download-prompt")
-            ui.screenshot("download-prompt")
-            confirm = find_button(ui, ["ダウンロード", "Download"])
-            if confirm and confirm["label"] not in ("JSONをダウンロード", "Download JSON"):
-                ui.tap_el(confirm, "confirm download")
+        for i in range(6):
+            items = ocr(ui, f"find-download{i}")
+            dl = ocr_find(items, "JSONをダウンロード") or ocr_find(items, "をダウンロード")
+            if dl and dl["cy"] < ui.screen[1] - 110:
+                ui.tap(dl["cx"], dl["cy"], "JSONをダウンロード Download")
                 time.sleep(2)
-            device_dir = Path.home() / "Library/Developer/CoreSimulator/Devices" / udid
-            jsons = sorted(device_dir.rglob("device-*.json"),
-                           key=lambda p: p.stat().st_mtime, reverse=True)
-            log("downloaded json candidates:", [str(p) for p in jsons[:5]])
-            if jsons:
-                raw = json.loads(jsons[0].read_text(encoding="utf-8"))
+                ui.describe("download-prompt")
+                ui.screenshot("download-prompt")
+                confirm = find_button(ui, ["ダウンロード", "Download"])
+                if confirm:
+                    ui.tap_el(confirm, "confirm download")
+                    time.sleep(2)
+                device_dir = Path.home() / "Library/Developer/CoreSimulator/Devices" / udid
+                jsons = sorted(device_dir.rglob("device-*.json"),
+                               key=lambda p: p.stat().st_mtime, reverse=True)
+                log("downloaded json candidates:", [str(p) for p in jsons[:5]])
+                if jsons:
+                    raw = json.loads(jsons[0].read_text(encoding="utf-8"))
+                break
+            scroll_down(ui)
     if raw is None:
         raise RuntimeError("could not extract trace JSON (clipboard + download failed)")
     return raw
@@ -563,6 +619,8 @@ def finalize(raw):
                   composition_events=sum(1 for t in types if t and t.startswith("composition")),
                   has_nihon_kanji=any("日本" in v for v in values),
                   all_trusted=all(e.get("isTrusted", True) for e in events))
+    if raw.get("task") != "ja-tap-candidate":
+        raise RuntimeError(f"unexpected task in trace: {raw.get('task')!r}")
     if not RESULT["has_nihon_kanji"]:
         raise RuntimeError(f"trace has no 日本 (values={values[-5:]})")
     if "keydown" not in types or "input" not in types:
@@ -610,9 +668,7 @@ def finalize(raw):
 def main():
     run(["sw_vers"])
     run(["xcodebuild", "-version"])
-    run(["axe", "--help"])
-    run(["axe", "tap", "--help"])
-    run(["axe", "swipe", "--help"])
+    build_ocr()
     simctl("list", "runtimes")
     udid = pick_device()
     RESULT["stage"] = "configure"
