@@ -41,7 +41,7 @@ const TASKS = {
     task: "ja-confirm-then-submit",
     language: "ja",
     ime: "Microsoft IME",
-    probeType: "nihonn",
+    probeTokens: ["TYPE:nihonn"],
     probeExpect: /[぀-ヿ]/, // any kana means the IME is composing
     phases: [
       ["TYPE:nihonn", "SLEEP:600"],
@@ -50,12 +50,13 @@ const TASKS = {
       ["KEY:Enter", "SLEEP:700"],
     ],
     expectText: "日本",
+    toggleTokens: ["VK_F3"],
   },
   ko: {
     task: "ko-select-then-submit",
     language: "ko",
-    ime: "Microsoft IME",
-    probeType: "gks", // 한
+    ime: "Microsoft Korean IME",
+    probeTokens: ["TYPE:gks"], // 한
     probeExpect: /[가-힣]/,
     phases: [
       ["TYPE:gks", "SLEEP:600"],
@@ -63,19 +64,23 @@ const TASKS = {
       ["KEY:Enter", "SLEEP:700"],
     ],
     expectText: "한",
+    toggleTokens: ["VK_HANGUL"],
   },
   zh: {
     task: "zh-candidate-select",
     language: "zh",
-    ime: "Microsoft IME",
-    probeType: "nihao",
-    probeExpect: /你好|nihao/,
+    ime: "Microsoft Pinyin",
+    // Pinyin preedit itself reads "nihao", so the probe must also press
+    // Space to select the candidate before checking for 你好.
+    probeTokens: ["TYPE:nihao", "SLEEP:600", "KEY:Space"],
+    probeExpect: /你好/,
     phases: [
       ["TYPE:nihao", "SLEEP:900"],
       ["KEY:Space", "SLEEP:900"],
       ["KEY:Enter", "SLEEP:700"],
     ],
     expectText: "你好",
+    toggleTokens: ["KEY:LShift"],
   },
 };
 const cfg = TASKS[lang];
@@ -276,8 +281,10 @@ await sleep(800);
 const strategies = [
   { name: "already-on", tokens: [] },
   { name: "vkf3-hankaku-zenkaku", tokens: ["VK_F3"] },
+  { name: "hangul-key", tokens: ["VK_HANGUL"] },
   { name: "alt-backquote", tokens: ["ALT_BACKQUOTE"] },
   { name: "vkf4", tokens: ["VK_F4"] },
+  { name: "shift-tap", tokens: ["KEY:LShift"] },
   { name: "ime-on-wm", tokens: ["IME_ON"] },
   { name: "vkf3-again", tokens: ["VK_F3"] },
   { name: "ctrl-space", tokens: ["CTRL_SPACE"] },
@@ -289,13 +296,12 @@ for (const strategy of strategies) {
   await evaluate(`(() => { const el = document.getElementById('probe');
     el.value = ''; el.focus(); return true; })()`);
   const click = await clickToken("probe");
-  ahk([click, ...strategy.tokens, "SLEEP:500", `TYPE:${cfg.probeType}`, "SLEEP:700"]);
+  ahk([click, ...strategy.tokens, "SLEEP:500", ...cfg.probeTokens, "SLEEP:700"]);
   const value = await evaluate("document.getElementById('probe').value");
   log("probe", strategy.name, "value=", JSON.stringify(value));
   result.attempts.push({ strategy: strategy.name, probeValue: value });
   writeResult();
-  if (cfg.probeExpect.test(value) &&
-      !(lang === "zh" && value === cfg.probeType)) {
+  if (cfg.probeExpect.test(value)) {
     winningStrategy = strategy.name;
     break;
   }
@@ -320,10 +326,9 @@ ahk(["KEY:Escape", "SLEEP:400"]);
 await navigate(pathToFileURL(probePath).href);
 await sleep(800);
 await evaluate("document.getElementById('probe').focus(); 'focused'");
-ahk([await clickToken("probe"), "SLEEP:400", `TYPE:${cfg.probeType}`, "SLEEP:700"]);
+ahk([await clickToken("probe"), "SLEEP:400", ...cfg.probeTokens, "SLEEP:700"]);
 const persistValue = await evaluate("document.getElementById('probe').value");
-const imePersists = cfg.probeExpect.test(persistValue) &&
-  !(lang === "zh" && persistValue === cfg.probeType);
+const imePersists = cfg.probeExpect.test(persistValue);
 result.imePersistsAcrossNavigation = imePersists;
 result.persistProbeValue = persistValue;
 log("persistence probe value=", JSON.stringify(persistValue),
@@ -374,7 +379,7 @@ await evaluate("document.getElementById('box').focus(); 'focused'");
 // that Hankaku key is part of the recorded trace, as on a real device.
 const boxClick = await clickToken("box");
 ahk(imePersists ? [boxClick, "SLEEP:400"]
-  : [boxClick, "SLEEP:400", "VK_F3", "SLEEP:600"]);
+  : [boxClick, "SLEEP:400", ...cfg.toggleTokens, "SLEEP:600"]);
 desktopScreenshot(`desktop-before-${browserName}-${lang}.png`);
 
 for (let i = 0; i < cfg.phases.length; i++) {

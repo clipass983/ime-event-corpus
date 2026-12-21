@@ -22,7 +22,7 @@ jobs:
     env:
       # Space-separated languages to record, in order. ja must succeed;
       # ko/zh are best-effort extras added once ja is proven.
-      RECORD_LANGS: "ja"
+      RECORD_LANGS: "ja ko zh"
       OUT_DIR: out
     steps:
       - uses: actions/checkout@v4
@@ -81,11 +81,15 @@ jobs:
           if ($traces) {
             Copy-Item $traces.FullName traces/vm/
             npm run validate 2>&1 | Tee-Object out/validate.log
-            "validate exit: $LASTEXITCODE" | Tee-Object -Append out/validate.log
+            $validateExit = $LASTEXITCODE
+            "validate exit: $validateExit" | Tee-Object -Append out/validate.log
             npm test 2>&1 | Tee-Object -Append out/validate.log
-            "test exit: $LASTEXITCODE" | Tee-Object -Append out/validate.log
+            $testExit = $LASTEXITCODE
+            "test exit: $testExit" | Tee-Object -Append out/validate.log
+            if ($validateExit -ne 0 -or $testExit -ne 0) { exit 1 }
           } else {
             'no vm-*.json traces recorded' | Tee-Object out/validate.log
+            exit 1
           }
 
       - name: Upload artifact

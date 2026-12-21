@@ -28,10 +28,26 @@ $inputTips = @{
 # ko/zh GUIDs above are best-effort; the real tips are read back from
 # Get-WinUserLanguageList after install and those win.
 
+$langIds = @{ 'ja-JP' = '0411'; 'ko-KR' = '0412'; 'zh-CN' = '0804' }
 function Test-TipPresent {
+    # A TIP counts as present if the known GUID is registered OR any TIP
+    # has a language profile for this language. On the windows-latest
+    # image the Microsoft IME TIPs are pre-registered even though the
+    # Language.IME capability reports NotPresent, and the IME works
+    # without installing a language pack (run 50797929673).
     $tipGuid = ($inputTips[$Language] -split '[{}]')[1]
-    if (-not $tipGuid) { return $false }
-    return (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\{$tipGuid}")
+    if ($tipGuid -and (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\{$tipGuid}")) {
+        return $true
+    }
+    $langId = $langIds[$Language]
+    if (-not $langId) { return $false }
+    foreach ($tip in Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\CTF\TIP' -ErrorAction SilentlyContinue) {
+        if (Test-Path "$($tip.PSPath)\LanguageProfile\0x0000$langId") {
+            Log "TIP with $Language profile: $($tip.PSChildName)"
+            return $true
+        }
+    }
+    return $false
 }
 
 function Show-State {
@@ -181,7 +197,15 @@ try {
     $entry = Get-WinUserLanguageList | Where-Object { $_.LanguageTag -eq $Language } | Select-Object -First 1
     if ($entry) {
         Log "Registered tips for ${Language}: $($entry.InputMethodTips -join ', ')"
-        $actualTip = $entry.InputMethodTips | Where-Object { $_ -match '\{' } | Select-Object -First 1
+        # Prefer the known Microsoft IME tip when several are registered
+        # (e.g. zh-CN also lists Wubi); otherwise first GUID tip.
+        $knownGuid = ($inputTips[$Language] -split '[{}]')[1]
+        $actualTip = $entry.InputMethodTips |
+            Where-Object { $knownGuid -and $_ -match [regex]::Escape($knownGuid) } |
+            Select-Object -First 1
+        if (-not $actualTip) {
+            $actualTip = $entry.InputMethodTips | Where-Object { $_ -match '\{' } | Select-Object -First 1
+        }
     }
 } catch { Log "Reading tips failed: $($_.Exception.Message)" }
 if (-not $actualTip) { $actualTip = $inputTips[$Language] }

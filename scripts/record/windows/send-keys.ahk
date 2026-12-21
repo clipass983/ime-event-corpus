@@ -74,6 +74,8 @@ Loop, % A_Args.Length() - 2 {
         SendInput, {vkF3sc029}
     } else if (token = "VK_F4") {
         SendInput, {vkF4sc029}
+    } else if (token = "VK_HANGUL") {
+        SendInput, {vk15}
     } else if (token = "ALT_BACKQUOTE") {
         SendInput, !``
     } else if (token = "WIN_SPACE") {

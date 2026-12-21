@@ -3,7 +3,11 @@ import { validateFile } from "./validate-file.js";
 
 const dir = new URL("../traces/", import.meta.url);
 const entries = await readdir(dir, { recursive: true });
-const files = entries.filter((name) => name.endsWith(".json")).sort();
+// readdir returns OS separators; normalize so this also works on Windows.
+const files = entries
+  .filter((name) => name.endsWith(".json"))
+  .map((name) => name.split("\\").join("/"))
+  .sort();
 let failed = false;
 const counts = {};
 for (const file of files) {
