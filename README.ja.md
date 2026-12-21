@@ -3,7 +3,7 @@
 [English](README.md)
 
 CJK入力の実機IMEイベント列コーパス、CI用リプレイfixture、そしてその
-参考実装のEnterガードです。現在は実機記録が2件（Chrome 159／Windows 11／Microsoft IMEと、Safari／iOS 18.7／iPhone）、合成例が3件です。トレースは出所ごとに `traces/device/`（実機・投稿先）、`traces/vm/`・`traces/emulator/`・`traces/simulator/`（仮想環境で本物のIMEを通した自動記録）、`traces/synthetic/`（手書き例）に分けて保存します。他の実機環境はすべて募集中です。
+参考実装のEnterガードです。現在は実機記録が2件（Chrome 159／Windows 11／Microsoft IMEと、Safari／iOS 18.7／iPhone）、VM自動記録が11件（Linux Chrome/Firefox×fcitx5 mozc/hangul/pinyin、Windows Chrome/Edge×Microsoft IME日韓、macOS Chrome/Kotoeri）、Androidエミュレータ1件（Gboard）、iOSシミュレータ1件（Safari）、合成例が3件です。自動記録の詳細は [docs/automation.md](docs/automation.md)。トレースは出所ごとに `traces/device/`（実機・投稿先）、`traces/vm/`・`traces/emulator/`・`traces/simulator/`（仮想環境で本物のIMEを通した自動記録）、`traces/synthetic/`（手書き例）に分けて保存します。他の実機環境はすべて募集中です。
 
 ## なぜ
 

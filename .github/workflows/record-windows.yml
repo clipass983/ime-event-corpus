@@ -22,7 +22,7 @@ jobs:
     env:
       # Space-separated languages to record, in order. ja must succeed;
       # ko/zh are best-effort extras added once ja is proven.
-      RECORD_LANGS: "ja ko zh"
+      RECORD_LANGS: "ja ko"
       OUT_DIR: out
     steps:
       - uses: actions/checkout@v4

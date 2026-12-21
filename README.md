@@ -2,9 +2,14 @@
 
 [日本語](README.ja.md) · [Record one trace](https://clipass983.github.io/ime-event-corpus/) · [JSON Schema](schema/trace.schema.json)
 
-**Current coverage is two device recordings and three synthetic
+**Current coverage is 2 device recordings, 11 VM recordings, 1 Android
+emulator recording, 1 iOS simulator recording, and 3 synthetic
 examples.** The device traces are Japanese on Chrome 159 / Windows 11 /
-Microsoft IME and Safari / iOS 18.7 (iPhone). Traces are separated by
+Microsoft IME and Safari / iOS 18.7 (iPhone). The automated recordings
+cover Linux (Chrome/Firefox × fcitx5 mozc/hangul/pinyin), Windows
+(Chrome/Edge × Microsoft IME ja/ko), macOS (Chrome/Kotoeri), Android
+(Gboard), and iOS Simulator (Safari) — see
+[docs/automation.md](docs/automation.md). Traces are separated by
 provenance under `traces/` — `device/` (real hardware, contributions),
 `vm/` and `emulator/` and `simulator/` (automated recordings through a
 real IME on virtual hardware), and `synthetic/` (hand-written examples,
