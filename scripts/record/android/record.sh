@@ -102,6 +102,12 @@ fi
 sleep 2; snap gboard-layout
 tap_text gboard-layout "QWERTY" contains || tap_desc gboard-layout "QWERTY" || true
 dump gboard-layout2
+if grep -q "2 selected" "$OUT/dumps/gboard-layout2.xml"; then
+  log "deselecting 12 keys layout"
+  tap_text gboard-layout2 "12 keys" || true
+  dump gboard-layout2
+  grep -o "[0-9] selected" "$OUT/dumps/gboard-layout2.xml" | head -1 >&2
+fi
 log "QWERTY checked: $(python3 scripts/record/android/ui.py "$OUT/dumps/gboard-layout2.xml" checked 'QWERTY' 2>/dev/null || echo '?')"
 if [ "$(python3 scripts/record/android/ui.py "$OUT/dumps/gboard-layout2.xml" checked '12' 2>/dev/null)" = true ]; then
   tap_text gboard-layout2 "12" contains || true; dump gboard-layout2
@@ -139,35 +145,34 @@ kv user_agent "$(cdp 'navigator.userAgent')"
 snap capture-page
 
 # ---------- typing experiment ----------
-kb_bounds(){ dump kb; python3 scripts/record/android/ui.py "$OUT/dumps/kb.xml" kbounds com.google.android.inputmethod.latin 2>/dev/null; }
+read -r SCR_W SCR_H <<<"$(adb shell wm size | sed 's/.*: //;s/x/ /' | tr -d '\r')"
+log "screen ${SCR_W}x${SCR_H}" 
 letter_pos(){ case "$1" in
   n) echo "2 0.70";; i) echo "0 0.75";; h) echo "1 0.60";; o) echo "0 0.85";;
 esac }
+# Row y-centers as screen fractions, measured from a Gboard screenshot on
+# this image/profile: suggestion strip ~0.67, qwerty 0.715, asdf 0.78,
+# zxcv 0.845, space row 0.91.
+ROW_Y=(0.715 0.78 0.845 0.91)
 tap_letter(){
   local row xf; read -r row xf <<<"$(letter_pos "$1")"
   local x y
-  x=$(python3 -c "print(int($KB_L + ($KB_R-$KB_L)*$xf))")
-  y=$(python3 -c "print(int($KB_T + ($KB_B-$KB_T)*(0.13+($row+0.5)*0.2175)))")
+  x=$(python3 -c "print(int($SCR_W*$xf))")
+  y=$(python3 -c "print(int($SCR_H*${ROW_Y[$row]}))")
   log "tap letter $1 at $x $y"; adb shell input tap "$x" "$y"; sleep 0.6
 }
 tap_row3(){
   local x y
-  x=$(python3 -c "print(int($KB_L + ($KB_R-$KB_L)*$1))")
-  y=$(python3 -c "print(int($KB_T + ($KB_B-$KB_T)*(0.13+3.5*0.2175)))")
+  x=$(python3 -c "print(int($SCR_W*$1))")
+  y=$(python3 -c "print(int($SCR_H*0.91))")
   log "tap row3 xf=$1 at $x $y"; adb shell input tap "$x" "$y"; sleep 1
 }
 key_nihon(){ for c in 42 37 36 43 42; do adb shell input keyevent $c; sleep 0.5; done; }
-refresh_kb(){
-  read -r KB_L KB_T KB_R KB_B <<<"$(kb_bounds)"
-  if [ -z "${KB_L:-}" ] || [ "${KB_B:-0}" -le "${KB_T:-0}" ]; then KB_L=0; KB_R=1080; KB_T=1320; KB_B=2400; fi
-  log "kb bounds $KB_L,$KB_T,$KB_R,$KB_B"
-}
 experiment(){ # tap|key
   cdp '(()=>{const e=document.getElementById("keyboard");e.value="";e.focus();return document.activeElement.id})()' >/dev/null
-  sleep 2
+  sleep 4
   snap "kb-focus-$1"
   for t in "Got it" "OK" "Not now" "No thanks"; do tap_text "kb-focus-$1" "$t" && break; done
-  refresh_kb
   if [ "$1" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
   sleep 2; snap "exp-$1"
   kv "exp_$1_value" "$(field_val)"
@@ -177,7 +182,7 @@ experiment tap
 if field_val | has_kana; then METHOD=tap; fi
 if [ -z "$METHOD" ]; then
   log "no kana; switching language via globe key and retrying"
-  cdp 'document.getElementById("keyboard").focus()' >/dev/null; sleep 2; refresh_kb; tap_row3 0.14; sleep 1; snap after-globe
+  cdp 'document.getElementById("keyboard").focus()' >/dev/null; sleep 2; tap_row3 0.30; sleep 1; snap after-globe
   tap_text after-globe "日本語" contains || true
   sleep 1; snap after-lang-switch
   experiment tap
@@ -213,7 +218,7 @@ if [ "$CANDIDATE_TAP" = yes ]; then
   sleep 1.5; snap rec-candidate; kv rec_candidate_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; else adb shell input keyevent 66; sleep 1; fi
 else
-  if [ "$METHOD" = tap ]; then tap_row3 0.45; else adb shell input keyevent 62; sleep 1; fi
+  if [ "$METHOD" = tap ]; then tap_row3 0.55; else adb shell input keyevent 62; sleep 1; fi
   snap rec-converted; kv rec_converted_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; tap_row3 0.92; else adb shell input keyevent 66; sleep 1; adb shell input keyevent 66; sleep 1; fi
 fi
