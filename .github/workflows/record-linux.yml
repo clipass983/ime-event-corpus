@@ -1,0 +1,94 @@
+name: record-linux
+
+# Records VM IME traces on a real fcitx5 stack (xdotool keystrokes through
+# mozc/hangul/pinyin in Chrome/Firefox under Xvfb). Results go to the
+# record-output-linux branch (orphan, force-pushed) because artifacts are
+# not downloadable unauthenticated; that branch is transport only, never
+# merged. Successful traces are reviewed and committed to traces/vm/ by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-linux]
+    paths:
+      - .github/workflows/record-linux.yml
+      - scripts/record/linux/**
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-linux
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install IME stack
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            xvfb xdotool openbox dbus-x11 imagemagick \
+            fcitx5 fcitx5-mozc fcitx5-hangul fcitx5-chinese-addons \
+            fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 \
+            fonts-noto-cjk > /tmp/apt.log 2>&1 || { tail -50 /tmp/apt.log; exit 1; }
+          tail -5 /tmp/apt.log
+
+      - name: Install Firefox + geckodriver (tarball; apt firefox is snap)
+        run: |
+          mkdir -p "$HOME/ff"
+          curl -fsSL -o /tmp/firefox.tar.xz \
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" \
+            || curl -fsSL -o /tmp/firefox.tar.bz2 \
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US"
+          tar -xf /tmp/firefox.tar.* -C "$HOME/ff"
+          curl -fsSL -o /tmp/geckodriver.tar.gz \
+            https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz
+          tar -xzf /tmp/geckodriver.tar.gz -C "$HOME/ff"
+          echo "FIREFOX_BIN=$HOME/ff/firefox/firefox" >> "$GITHUB_ENV"
+          echo "GECKODRIVER_BIN=$HOME/ff/geckodriver" >> "$GITHUB_ENV"
+          "$HOME/ff/firefox/firefox" --version
+          "$HOME/ff/geckodriver" --version
+
+      - name: Record traces
+        id: record
+        run: bash scripts/record/linux/run.sh
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: record-linux-output
+          path: out/
+          if-no-files-found: warn
+
+      - name: Publish output to record-output-linux branch (transport)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out
+          {
+            echo "run: ${{ github.run_id }} attempt ${{ github.run_attempt }}"
+            echo "sha: ${{ github.sha }}"
+            echo "record step outcome: ${{ steps.record.outcome }}"
+            echo "--- status.txt ---"
+            cat out/status.txt 2>/dev/null || echo "(no status.txt)"
+          } > out/run-info.txt
+          rm -rf out/chrome-profile
+          tmp="$(mktemp -d)"
+          cp -r out "$tmp/out"
+          cd "$tmp"
+          git init -q -b record-output-linux
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "record-linux output ${{ github.run_id }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            record-output-linux
