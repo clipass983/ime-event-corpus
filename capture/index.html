@@ -397,7 +397,7 @@ en: {
   copied: "Copied. Paste it into a new file under traces/, or use Submit via GitHub.",
   clipboardUnavailable: "Clipboard unavailable. Download JSON or select the preview to copy.",
   submitOpened: "GitHub opened with the trace filled in. Review it, then choose “Propose new file” and create the pull request.",
-  submitCopied: "Trace is long, so it was copied instead. Paste it into the GitHub editor that just opened.",
+  submitCopied: "Trace copied. Paste it into the GitHub editor that just opened, then choose “Propose new file” and create the pull request.",
   submitLongNoClipboard: "Trace is long and clipboard is unavailable. Use Download JSON and upload the file on GitHub.",
   tasks: {
     "ja-confirm-then-submit": "Japanese: type にほん, convert to 日本, confirm with Enter, then press Enter again",
@@ -438,7 +438,7 @@ ja: {
   copied: "コピーしました。traces/ の新規ファイルに貼るか、「GitHubへ提出」を使ってください。",
   clipboardUnavailable: "クリップボードが使えません。JSONをダウンロードするか、プレビューを選択してコピーしてください。",
   submitOpened: "トレースが入力済みの状態でGitHubを開きました。内容を確認して「Propose new file」からプルリクエストを作成してください。",
-  submitCopied: "トレースが長いためコピーしました。開いたGitHubのエディタに貼り付けてください。",
+  submitCopied: "トレースをコピーしました。開いたGitHubのエディタに貼り付けて「Propose new file」からプルリクエストを作成してください。",
   submitLongNoClipboard: "トレースが長く、クリップボードも使えません。JSONをダウンロードしてGitHubにアップロードしてください。",
   tasks: {
     "ja-confirm-then-submit": "日本語：にほん と入力し「日本」に変換、Enterで確定して、もう一度Enter",
@@ -479,7 +479,7 @@ ko: {
   copied: "복사했습니다. traces/ 새 파일에 붙여넣거나 “GitHub로 제출”을 사용하세요.",
   clipboardUnavailable: "클립보드를 사용할 수 없습니다. JSON을 다운로드하거나 미리보기를 선택해 복사하세요.",
   submitOpened: "트레이스가 채워진 상태로 GitHub를 열었습니다. 확인한 뒤 “Propose new file”에서 풀 리퀘스트를 만드세요.",
-  submitCopied: "트레이스가 길어서 복사했습니다. 열린 GitHub 편집기에 붙여넣으세요.",
+  submitCopied: "트레이스를 복사했습니다. 열린 GitHub 편집기에 붙여넣고 “Propose new file”에서 풀 리퀘스트를 만드세요.",
   submitLongNoClipboard: "트레이스가 길고 클립보드도 사용할 수 없습니다. JSON을 다운로드해 GitHub에 업로드하세요.",
   tasks: {
     "ja-confirm-then-submit": "일본어: にほん 입력, 日本으로 변환, Enter로 확정 후 Enter 한 번 더",
@@ -520,7 +520,7 @@ zh: {
   copied: "已复制。粘贴到 traces/ 下的新文件中，或使用“通过 GitHub 提交”。",
   clipboardUnavailable: "剪贴板不可用。请下载 JSON 或选择预览内容复制。",
   submitOpened: "已打开 GitHub 且记录已填好。检查后选择 “Propose new file” 并创建拉取请求。",
-  submitCopied: "记录较长，已改为复制。请粘贴到刚打开的 GitHub 编辑器中。",
+  submitCopied: "记录已复制。请粘贴到刚打开的 GitHub 编辑器中，然后选择 “Propose new file” 创建拉取请求。",
   submitLongNoClipboard: "记录较长且剪贴板不可用。请下载 JSON 并上传到 GitHub。",
   tasks: {
     "ja-confirm-then-submit": "日语：输入 にほん，转换为 日本，按 Enter 确认，再按一次 Enter",
@@ -595,7 +595,7 @@ function applyLang(lang) {
   };
   const version = (pattern) => {
     const match = ua.match(pattern);
-    return match ? match[1].replace(/_/g, ".") : "";
+    return match ? match[1].replace(/_/g, ".").replace(/(\.0)+$/, "") : "";
   };
   let os = "", device = "", ime = "", keyboard = "";
   if (/iPhone|iPad|iPod/.test(ua)) {
@@ -635,6 +635,20 @@ function applyLang(lang) {
   set("ime", ime);
   set("device", device);
   set("keyboard", keyboard);
+  // Client Hints can tell Windows 10 from 11 and name some Android models;
+  // the classic UA cannot. Best-effort, fields stay editable.
+  if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(["platformVersion", "model"])
+      .then((hints) => {
+        const osEl = document.getElementById("os");
+        const major = parseInt(hints.platformVersion, 10);
+        if (osEl && osEl.value === "Windows 10/11" && major) {
+          osEl.value = major >= 13 ? "Windows 11" : "Windows 10";
+        }
+        const deviceEl = document.getElementById("device");
+        if (deviceEl && hints.model && !deviceEl.value) deviceEl.value = hints.model;
+      }).catch(() => {});
+  }
   // Touch devices get the tap-candidate task by default.
   const task = document.getElementById("task");
   if (task && keyboard === "on-screen" && lang === "ja") {
@@ -707,7 +721,10 @@ for (const type of ["keydown", "keyup", "beforeinput", "input",
   "compositionstart", "compositionupdate", "compositionend", "focus", "blur"]) {
   box.addEventListener(type, (event) => {
     if (!recording) return;
-    if (event.isTrusted === false) {
+    if (event.isTrusted === false &&
+        !["compositionend", "focus", "blur"].includes(event.type)) {
+      // Chrome dispatches compositionend with isTrusted=false even for real
+      // IME input, so it must not mark the whole trace synthetic.
       trace.synthetic = true;
       trace.id = trace.id.replace(/^device-/, "synthetic-");
     }

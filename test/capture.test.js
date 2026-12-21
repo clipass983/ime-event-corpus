@@ -127,3 +127,14 @@ test("capture page is fully translated into en, ja, ko and zh", () => {
     assert.match(html, new RegExp(`data-lang="${lang}"`));
   }
 });
+
+test("untrusted compositionend alone does not mark a real trace synthetic", () => {
+  const ui = capture();
+  ui.language.value = "ko";
+  ui.start.emit("click");
+  ui.box.emit("compositionend", { data: "한", isTrusted: false });
+  ui.stop.emit("click");
+  const trace = JSON.parse(ui.out.textContent);
+  assert.equal(trace.synthetic, false);
+  assert.match(trace.id, /^device-/);
+});
