@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Record one Android emulator IME trace through the real keyboard app.
-# Input reaches Gboard only via adb taps/keyevents. Field setup, Start/Stop
-# and #out extraction go through wrapper.html (same operations CDP was
-# allowed; the CDP socket closed on this image, see STATUS.md).
+# Input reaches Gboard only via adb taps/keyevents. CDP is used only for
+# field setup, Start/Stop and reading #out / field values.
 set -u
 cd "$(dirname "$0")/../../.."
 OUT=out; mkdir -p "$OUT/dumps" "$OUT/shots"
@@ -32,8 +31,9 @@ tap_desc(){
   local xy; xy=$(python3 scripts/record/android/ui.py "$OUT/dumps/$1.xml" find "$2" --desc --contains 2>/dev/null) || return 1
   log "tap_desc '$2' at $xy"; adb shell input tap $xy; sleep 2
 }
-state(){ cat "$OUT/state.json" 2>/dev/null || echo '{}'; }
-state_get(){ state | python3 -c "import json,sys; print(json.load(sys.stdin).get('$1',''))" 2>/dev/null; }
+cdp(){ node scripts/record/android/cdp.mjs eval "$1" 2>>"$OUT/cdp.log"; }
+field_val(){ cdp 'document.getElementById("keyboard").value'; }
+box_val(){ cdp 'document.getElementById("box").value'; }
 has_kana(){ python3 -c "import sys,re; sys.exit(0 if re.search(r'[぀-ヿ一-鿿]', sys.stdin.read()) else 1)"; }
 
 # ---------- emulator ----------
@@ -41,7 +41,7 @@ log "creating AVD"
 echo no | avdmanager create avd -n emu -k "system-images;android-34;google_apis_playstore;x86_64" -d pixel_6 --force >"$OUT/avdmanager.log" 2>&1
 CFG="$ANDROID_AVD_HOME/emu.avd/config.ini"
 { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=8192M"; echo "hw.cpu.ncore=4"; echo "hw.keyboard=no"; } >> "$CFG"
-node scripts/record/android/serve.mjs >"$OUT/http.log" 2>&1 &
+python3 -m http.server 8000 --bind 127.0.0.1 >"$OUT/http.log" 2>&1 &
 log "booting emulator"
 nohup emulator -avd emu -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
   -accel on -memory 4096 -cores 4 -no-snapshot -wipe-data >"$OUT/emulator.log" 2>&1 &
@@ -81,7 +81,7 @@ tap_text gboard-languages "ADD KEYBOARD" || tap_text gboard-languages "Add keybo
 sleep 2; snap gboard-add
 if tap_desc gboard-add "Search"; then
   sleep 1; adb shell input text Japanese; sleep 2; snap gboard-add-search
-  tap_text gboard-add-search "Japanese" || tap_text gboard-add-search "Japanese" contains || true
+  XY=$(python3 scripts/record/android/ui.py "$OUT/dumps/gboard-add-search.xml" find "Japanese" --min-y 300 2>/dev/null) && { log "tap Japanese result at $XY"; adb shell input tap $XY; sleep 2; }
 else
   for i in 1 2 3 4 5 6 7 8; do
     if tap_text gboard-add "Japanese"; then break; fi
@@ -99,7 +99,7 @@ snap gboard-layout3
 tap_text gboard-layout3 "Done" || true
 sleep 2; snap gboard-after
 
-# ---------- Chrome FRE, then wrapper page ----------
+# ---------- Chrome FRE, then capture page via CDP ----------
 log "=== Chrome"
 adb shell am start -a android.intent.action.VIEW -d 'http://127.0.0.1:8000/capture/' com.android.chrome >/dev/null 2>&1
 sleep 5
@@ -121,12 +121,11 @@ if curl -s -m 5 http://127.0.0.1:9222/json/version > "$OUT/cdp-version.json" 2>/
 else kv cdp fail; fi
 adb shell dumpsys window windows 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" >&2 || true
 
-WRAP="http://127.0.0.1:8000/scripts/record/android/wrapper.html?os=Android%20$ANDROID_VER%20(emulator)&browser=Chrome%20$CHROME_VER&ime=Gboard%20(Japanese)"
-adb shell am start -a android.intent.action.VIEW -d "$WRAP" com.android.chrome >/dev/null 2>&1
-sleep 5; snap wrapper
-for i in $(seq 1 10); do [ -s "$OUT/state.json" ] && break; sleep 2; done
-kv wrapper_state "$(state)"
-if [ ! -s "$OUT/state.json" ]; then log "FAIL: wrapper did not report state"; exit 1; fi
+node scripts/record/android/cdp.mjs list > "$OUT/cdp-targets.json" 2>>"$OUT/cdp.log" || true
+head -n 40 "$OUT/cdp-targets.json" >&2
+kv page_title "$(cdp 'document.title')"
+kv user_agent "$(cdp 'navigator.userAgent')"
+snap capture-page
 
 # ---------- typing experiment ----------
 kb_bounds(){ dump kb; python3 scripts/record/android/ui.py "$OUT/dumps/kb.xml" kbounds com.google.android.inputmethod.latin 2>/dev/null; }
@@ -152,31 +151,30 @@ refresh_kb(){
   if [ -z "${KB_L:-}" ] || [ "${KB_B:-0}" -le "${KB_T:-0}" ]; then KB_L=0; KB_R=1080; KB_T=1320; KB_B=2400; fi
   log "kb bounds $KB_L,$KB_T,$KB_R,$KB_B"
 }
-# wrapper bar buttons: EXP / START-TAP / START-CONFIRM / STOP (device px)
-BTN_Y=433
 experiment(){ # tap|key
-  tap_xy 135 $BTN_Y 2
+  cdp '(()=>{const e=document.getElementById("keyboard");e.value="";e.focus();return document.activeElement.id})()' >/dev/null
+  sleep 2
   snap "kb-focus-$1"
   for t in "Got it" "OK" "Not now" "No thanks"; do tap_text "kb-focus-$1" "$t" && break; done
   refresh_kb
   if [ "$1" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
   sleep 2; snap "exp-$1"
-  kv "exp_$1_state" "$(state)"
+  kv "exp_$1_value" "$(field_val)"
 }
 METHOD=""
 experiment tap
-if state_get keyboard | has_kana; then METHOD=tap; fi
+if field_val | has_kana; then METHOD=tap; fi
 if [ -z "$METHOD" ]; then
   log "no kana; switching language via globe key and retrying"
-  tap_xy 135 $BTN_Y 2; refresh_kb; tap_row3 0.14; sleep 1; snap after-globe
+  cdp 'document.getElementById("keyboard").focus()' >/dev/null; sleep 2; refresh_kb; tap_row3 0.14; sleep 1; snap after-globe
   tap_text after-globe "日本語" contains || true
   sleep 1; snap after-lang-switch
   experiment tap
-  if state_get keyboard | has_kana; then METHOD=tap; fi
+  if field_val | has_kana; then METHOD=tap; fi
 fi
 if [ -z "$METHOD" ]; then
   experiment key
-  if state_get keyboard | has_kana; then METHOD=keyevent; fi
+  if field_val | has_kana; then METHOD=keyevent; fi
 fi
 kv method "${METHOD:-none}"
 CANDIDATE_TAP=no
@@ -184,7 +182,7 @@ LAST_EXP=$(ls -t "$OUT"/dumps/exp-*.xml | head -1)
 if python3 scripts/record/android/ui.py "$LAST_EXP" find "日本" --contains >/dev/null 2>&1; then CANDIDATE_TAP=yes; fi
 kv candidate_tap "$CANDIDATE_TAP"
 if [ -z "$METHOD" ]; then log "FAIL: no kana from tap or keyevent"; exit 1; fi
-if [ "$CANDIDATE_TAP" = yes ]; then TASK=ja-tap-candidate; START_X=405; else TASK=ja-confirm-then-submit; START_X=675; fi
+if [ "$CANDIDATE_TAP" = yes ]; then TASK=ja-tap-candidate; else TASK=ja-confirm-then-submit; fi
 kv task "$TASK"
 
 # ---------- record ----------
@@ -192,24 +190,28 @@ CHROME_MAJOR=$(echo "$CHROME_VER" | cut -d. -f1)
 cat > "$OUT/meta.json" <<EOF
 {"os":"Android $ANDROID_VER (emulator)","browser":"Chrome $CHROME_VER","browserMajor":"$CHROME_MAJOR","androidVer":"$ANDROID_VER","ime":"Gboard (Japanese)","imeSlug":"gboard","device":"Android Emulator (google_apis_playstore x86_64)","task":"$TASK"}
 EOF
-tap_xy $START_X $BTN_Y 2
-snap rec-start; kv rec_start_state "$(state)"
+cdp "(()=>{const s=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};s('language','ja');s('os','Android $ANDROID_VER (emulator)');s('browser','Chrome $CHROME_VER');s('ime','Gboard (Japanese)');s('device','Android Emulator (google_apis_playstore x86_64)');s('keyboard','on-screen');s('task','$TASK');return document.getElementById('task').value})()"
+cdp 'document.getElementById("start").click(); document.getElementById("status").textContent'
+sleep 2
+snap rec-start; kv rec_start_box "$(box_val)"
 refresh_kb
 if [ "$METHOD" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
-sleep 2; snap rec-typed; kv rec_typed_state "$(state)"
+sleep 2; snap rec-typed; kv rec_typed_box "$(box_val)"
 if [ "$CANDIDATE_TAP" = yes ]; then
   tap_text rec-typed "日本" contains || tap_text rec-typed "日本" || true
-  sleep 1.5; snap rec-candidate; kv rec_candidate_state "$(state)"
+  sleep 1.5; snap rec-candidate; kv rec_candidate_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; else adb shell input keyevent 66; sleep 1; fi
 else
   if [ "$METHOD" = tap ]; then tap_row3 0.45; else adb shell input keyevent 62; sleep 1; fi
-  snap rec-converted; kv rec_converted_state "$(state)"
+  snap rec-converted; kv rec_converted_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; tap_row3 0.92; else adb shell input keyevent 66; sleep 1; adb shell input keyevent 66; sleep 1; fi
 fi
-sleep 1.5; snap rec-done; kv rec_done_state "$(state)"
-tap_xy 945 $BTN_Y 2
-sleep 2; snap rec-stopped; kv rec_stopped_state "$(state)"
-if [ ! -s "$OUT/raw.json" ]; then log "FAIL: no raw.json from wrapper"; exit 1; fi
+sleep 1.5; snap rec-done; kv rec_done_box "$(box_val)"
+cdp 'document.getElementById("stop").click(); document.getElementById("status").textContent'
+sleep 1
+cdp 'document.getElementById("out").textContent' > "$OUT/raw.json"
+snap rec-stopped
+if [ ! -s "$OUT/raw.json" ]; then log "FAIL: no raw.json from CDP"; exit 1; fi
 wc -c "$OUT/raw.json" >&2; head -c 600 "$OUT/raw.json" >&2; echo >&2
 node scripts/record/android/finalize.mjs "$OUT/raw.json" "$OUT/meta.json" "$OUT" | tee "$OUT/finalize.json"
 RC=${PIPESTATUS[0]}

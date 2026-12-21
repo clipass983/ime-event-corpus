@@ -45,12 +45,13 @@ def main():
         needle = sys.argv[3]
         contains = "--contains" in sys.argv
         attr = "content-desc" if "--desc" in sys.argv else "text"
+        min_y = int(sys.argv[sys.argv.index("--min-y")+1]) if "--min-y" in sys.argv else 0
         hits = []
         for n in nodes:
             v = n.get(attr, "") or ""
             if (needle.lower() in v.lower()) if contains else (v.lower() == needle.lower()):
                 b = bounds(n.get("bounds"))
-                if b[2] > b[0] and b[3] > b[1]:
+                if b[2] > b[0] and b[3] > b[1] and b[1] >= min_y:
                     hits.append((b, n))
         if not hits:
             sys.exit(1)
