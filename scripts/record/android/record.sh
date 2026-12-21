@@ -117,8 +117,10 @@ tap_text gboard-layout3 "Done" || true
 sleep 2; snap gboard-after
 if tap_desc gboard-after "Edit"; then
   sleep 2; snap gboard-edit
-  # delete/remove affordance next to English (US) row, if present
-  tap_desc gboard-edit "Remove English" || tap_desc gboard-edit "Delete English" || tap_desc gboard-edit "Remove" || true
+  # checkbox at left of the English (US) row (row bounds y 620-882)
+  tap_xy 84 751 2
+  snap gboard-edit-checked
+  tap_desc gboard-edit-checked "Remove" || tap_desc gboard-edit "Remove" || true
   sleep 2; snap gboard-edit2
   tap_text gboard-edit2 "Remove" || tap_text gboard-edit2 "Delete" || tap_text gboard-edit2 "OK" || true
   sleep 2; snap gboard-after-edit
@@ -176,10 +178,27 @@ tap_row3(){
   log "tap row3 xf=$1 at $x $y"; adb shell input tap "$x" "$y"; sleep 1
 }
 key_nihon(){ for c in 42 37 36 43 42; do adb shell input keyevent $c; sleep 0.5; done; }
+keyboard_up(){ # dump file $1: WebView bottom well above screen bottom
+  python3 - "$OUT/dumps/$1.xml" <<'PY'
+import re,sys
+x=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+m=re.search(r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) or re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"',x)
+sys.exit(0 if m and int(m.group(4))<2000 else 1)
+PY
+}
+tap_field(){ # real tap on the #keyboard field (value text 'on-screen') to raise IME
+  dump fieldtap
+  local xy; xy=$(python3 scripts/record/android/ui.py "$OUT/dumps/fieldtap.xml" find "on-screen" 2>/dev/null) || return 1
+  log "tap field at $xy"; adb shell input tap $xy; sleep 3
+}
 experiment(){ # tap|key
-  cdp '(()=>{const e=document.getElementById("keyboard");e.value="";e.focus();return document.activeElement.id})()' >/dev/null
-  sleep 4
+  cdp '(()=>{const e=document.getElementById("keyboard");e.value="on-screen";e.scrollIntoView({block:"center"});e.focus();return document.activeElement.id})()' >/dev/null
+  sleep 3
+  tap_field || true
+  cdp 'document.getElementById("keyboard").value=""' >/dev/null
+  sleep 1
   snap "kb-focus-$1"
+  if keyboard_up "kb-focus-$1"; then log "keyboard up"; else log "keyboard NOT up; tapping field again"; tap_field || true; snap "kb-focus-$1"; fi
   for t in "Got it" "OK" "Not now" "No thanks"; do tap_text "kb-focus-$1" "$t" && break; done
   sleep 2
   if [ "$1" = tap ]; then for l in n i h o n; do tap_letter $l; done; else key_nihon; fi
@@ -190,11 +209,13 @@ METHOD=""
 experiment tap
 if field_val | has_kana; then METHOD=tap; fi
 if [ -z "$METHOD" ]; then
-  log "no kana; switching language via long-press space"
+  log "no kana; switching language via globe key"
   snap before-lang-switch
-  adb shell input swipe 594 2184 594 2184 900; sleep 2; snap after-globe
-  tap_text after-globe "日本語" contains || tap_text after-globe "Japanese" contains || true
-  sleep 2; snap after-lang-switch
+  tap_row3 0.30; sleep 2; snap after-globe
+  if ! keyboard_up after-globe; then
+    log "keyboard gone after globe tap; reopening via field tap"
+    tap_field || true; snap after-lang-switch
+  fi
   experiment tap
   if field_val | has_kana; then METHOD=tap; fi
 fi
