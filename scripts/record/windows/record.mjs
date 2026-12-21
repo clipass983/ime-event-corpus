@@ -11,7 +11,7 @@
 //        (diagnostics still written to OUT_DIR).
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -105,8 +105,14 @@ const browser = BROWSERS[browserName];
 if (!browser) { log("unknown browser", browserName); process.exit(1); }
 const browserExe = browser.candidates.find((p) => existsSync(p));
 const ahkExe = process.env.AHK_EXE;
-const osLabel = process.env.RECORD_OS_LABEL || "Windows (GitHub Actions VM)";
-const osSlug = process.env.RECORD_OS_SLUG || "windows";
+// Measured OS facts: env vars if present, else out/env.json written by
+// setup-ime.ps1 (GITHUB_ENV only reaches later steps, recording is same-step).
+let envFacts = {};
+try { envFacts = JSON.parse(readFileSync(join(outDir, "env.json"), "utf8")); }
+catch { /* setup may not have run */ }
+const osLabel = process.env.RECORD_OS_LABEL || envFacts.osLabel ||
+  "Windows (GitHub Actions VM)";
+const osSlug = process.env.RECORD_OS_SLUG || envFacts.osSlug || "windows";
 const result = {
   browser: browserName, lang, task: cfg.task, success: false,
   osLabel, osSlug, attempts: [],
@@ -215,7 +221,7 @@ function desktopScreenshot(name) {
   const r = spawnSync("powershell.exe", [
     "-NoProfile", "-ExecutionPolicy", "Bypass",
     "-File", join(here, "screenshot.ps1"), "-Path", join(outDir, name),
-  ], { encoding: "utf8", timeout: 30000 });
+  ], { encoding: "utf8", timeout: 20000 });
   log("desktop screenshot", name, (r.stdout || "").trim(), (r.stderr || "").trim());
 }
 function ahk(tokens) {
@@ -223,7 +229,7 @@ function ahk(tokens) {
   const r = spawnSync(ahkExe, [
     join(here, "send-keys.ahk"), browser.exeName,
     join(outDir, `ahk-${browserName}-${lang}.log`), ...tokens,
-  ], { encoding: "utf8", timeout: 60000 });
+  ], { encoding: "utf8", timeout: 30000 });
   log("ahk exit", r.status, (r.stdout || "").trim(), (r.stderr || "").trim());
   return r.status;
 }

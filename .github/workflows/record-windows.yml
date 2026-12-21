@@ -18,7 +18,7 @@ concurrency:
 jobs:
   record:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       # Space-separated languages to record, in order. ja must succeed;
       # ko/zh are best-effort extras added once ja is proven.
@@ -56,11 +56,15 @@ jobs:
 
       - name: Install IME and record traces
         shell: pwsh
+        timeout-minutes: 38
+        continue-on-error: true
         run: |
           $langTags = @{ ja = 'ja-JP'; ko = 'ko-KR'; zh = 'zh-CN' }
           foreach ($lang in ($env:RECORD_LANGS -split '\s+' | Where-Object { $_ })) {
             Write-Output "===== language $lang ====="
-            ./scripts/record/windows/setup-ime.ps1 -Language $langTags[$lang] -OutDir out
+            # Subprocess: setup-ime.ps1 uses exit codes, which would
+            # otherwise terminate this step's shell.
+            pwsh -NoProfile -ExecutionPolicy Bypass -File ./scripts/record/windows/setup-ime.ps1 -Language $langTags[$lang] -OutDir out
             Write-Output "setup-ime $lang exit: $LASTEXITCODE"
             foreach ($browser in @('chrome', 'edge')) {
               Write-Output "----- record $browser $lang -----"

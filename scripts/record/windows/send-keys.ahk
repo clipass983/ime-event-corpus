@@ -18,7 +18,24 @@ Log(msg) {
     FileAppend, % A_Now " " msg "`n", %logFile%
 }
 
-hwnd := WinExist("ahk_exe " exeName)
+; Pick the visible top-level browser window (Chrome/Edge also own hidden
+; helper windows under the same exe name).
+hwnd := 0
+WinGet, idList, List, ahk_exe %exeName%
+Loop, %idList% {
+    thisId := idList%A_Index%
+    WinGet, style, Style, ahk_id %thisId%
+    WinGetTitle, thisTitle, ahk_id %thisId%
+    WinGetClass, thisClass, ahk_id %thisId%
+    Log("candidate hwnd=" thisId " class=" thisClass " style="
+        . Format("{:08X}", style) " title=" thisTitle)
+    if ((style & 0x10000000) and thisTitle != "") {
+        hwnd := thisId
+        break
+    }
+}
+if (!hwnd)
+    hwnd := WinExist("ahk_exe " exeName)
 if (!hwnd) {
     Log("ERROR window not found for " exeName)
     ExitApp, 2
