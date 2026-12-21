@@ -472,7 +472,7 @@ let cdp = null;
 for (let i = 0; i < 40 && !cdp; i++) {
   await sleep(1000);
   try {
-    const targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+    const targets = await (await fetch("http://127.0.0.1:9222/json/list", { signal: AbortSignal.timeout(5000) })).json();
     const page = targets.find((t) => t.type === "page");
     if (page) cdp = await CDP.connect(page.webSocketDebuggerUrl);
   } catch { /* not up yet */ }
@@ -609,7 +609,7 @@ if (!foundRecipe) {
   for (let i = 0; i < 40 && !cdp; i++) {
     await sleep(1000);
     try {
-      const targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+      const targets = await (await fetch("http://127.0.0.1:9222/json/list", { signal: AbortSignal.timeout(5000) })).json();
       const page = targets.find((t) => t.type === "page");
       if (page) cdp = await CDP.connect(page.webSocketDebuggerUrl);
     } catch { /* not up yet */ }
@@ -727,6 +727,7 @@ try {
     try {
       const r = await fetch("http://127.0.0.1:4445/session", {
         method: "POST", headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(30000),
         body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
       });
       const body = await r.json();
@@ -738,6 +739,7 @@ try {
   const wd = async (methodName, p, body) => {
     const r = await fetch(`http://127.0.0.1:4445/session/${sessionId}${p}`, {
       method: methodName, headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(30000),
       body: body ? JSON.stringify(body) : undefined,
     });
     const json = await r.json().catch(() => ({}));

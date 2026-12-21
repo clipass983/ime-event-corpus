@@ -58,6 +58,7 @@ jobs:
 
       - name: Record traces (Chrome, then Safari)
         continue-on-error: true
+        timeout-minutes: 10
         run: node scripts/record/macos/record.mjs 2>&1 | tee out/record-stdout.log; test ${PIPESTATUS[0]} -eq 0
 
       - name: Validate any recorded trace
