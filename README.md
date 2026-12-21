@@ -1,5 +1,9 @@
 # ime-event-corpus
 
+> **Archived (2026-12-21).** This project has ended and is no longer
+> maintained or accepting contributions. The 18 traces recorded up to
+> 2026-12-21 remain as-is for reference.
+
 [日本語](README.ja.md) · [Record one trace](https://clipass983.github.io/ime-event-corpus/) · [JSON Schema](schema/trace.schema.json)
 
 **Current coverage is 2 device recordings, 11 VM recordings, 1 Android

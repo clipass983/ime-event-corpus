@@ -1,8 +1,0 @@
-Can you test that confirming an IME conversion with Enter does not send a chat message?
-
-Event order differs across OS, browser, and IME — and no corpus of real-device recordings exists. So I started ime-event-corpus.
-
-Contribute one trace from your environment: type a fixed task, paste the JSON, open a PR. Safari, Korean, Chinese, Gboard, and iOS flick especially wanted.
-
-Capture: https://clipass983.github.io/ime-event-corpus/
-GitHub: https://github.com/clipass983/ime-event-corpus
