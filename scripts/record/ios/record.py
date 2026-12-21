@@ -420,7 +420,7 @@ def ocr(ui, tag):
     return items
 
 
-def ocr_find(items, needle):
+def ocr_find(items, needle, strict=False):
     """Find needle in OCR items; tolerate spaces / split observations."""
     norm = lambda t: t.replace(" ", "").replace("　", "")
     # prefer a standalone button label over instruction sentences that
@@ -431,9 +431,10 @@ def ocr_find(items, needle):
     for i in items:
         if needle in norm(i["text"]) and len(norm(i["text"])) <= len(needle) + 3:
             return i
-    for i in items:
-        if needle in norm(i["text"]):
-            return i
+    if not strict:
+        for i in items:
+            if needle in norm(i["text"]):
+                return i
     # split across neighbouring items on roughly the same line
     items = sorted(items, key=lambda i: (round(i["cy"] / 20), i["cx"]))
     for a in range(len(items)):
@@ -443,7 +444,7 @@ def ocr_find(items, needle):
                 break
             joined += norm(items[b]["text"])
             group.append(items[b])
-            if needle in joined:
+            if needle in joined and (not strict or len(joined) <= len(needle) + 3):
                 return {"text": joined,
                         "cx": sum(g["cx"] for g in group) / len(group),
                         "cy": items[a]["cy"]}
@@ -479,7 +480,7 @@ def record(ui, udid, kind, dist, duration):
     start = None
     for i in range(8):
         items = ocr(ui, f"capture-scroll{i}")
-        start = ocr_find(items, "記録開始")
+        start = ocr_find(items, "記録開始", strict=True)
         if start and start["cy"] < ui.screen[1] - 120:
             break
         start = None
@@ -543,8 +544,8 @@ def record(ui, udid, kind, dist, duration):
     stop = None
     for i in range(8):
         items = ocr(ui, f"find-stop{i}")
-        start2 = ocr_find(items, "記録開始")
-        stop = ocr_find(items, "停止")
+        start2 = ocr_find(items, "記録開始", strict=True)
+        stop = ocr_find(items, "停止", strict=True)
         if stop and start2 and abs(stop["cy"] - start2["cy"]) > 40:
             stop = None  # instruction text mentioning 停止, not the button
         if stop and stop["cy"] < ui.screen[1] - 110:
@@ -567,7 +568,7 @@ def record(ui, udid, kind, dist, duration):
     raw = None
     for i in range(6):
         items = ocr(ui, f"find-copy{i}")
-        copy_btn = ocr_find(items, "JSONをコピー") or ocr_find(items, "をコピー")
+        copy_btn = ocr_find(items, "JSONをコピー", strict=True) or ocr_find(items, "をコピー", strict=True)
         if copy_btn and copy_btn["cy"] < ui.screen[1] - 110:
             ui.tap(copy_btn["cx"], copy_btn["cy"], "JSONをコピー Copy")
             time.sleep(1.5)
@@ -585,7 +586,7 @@ def record(ui, udid, kind, dist, duration):
         RESULT["stage"] = "extract-download"
         for i in range(6):
             items = ocr(ui, f"find-download{i}")
-            dl = ocr_find(items, "JSONをダウンロード") or ocr_find(items, "をダウンロード")
+            dl = ocr_find(items, "JSONをダウンロード", strict=True) or ocr_find(items, "をダウンロード", strict=True)
             if dl and dl["cy"] < ui.screen[1] - 110:
                 ui.tap(dl["cx"], dl["cy"], "JSONをダウンロード Download")
                 time.sleep(2)
