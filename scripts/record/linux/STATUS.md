@@ -49,4 +49,22 @@ No `Input.imeSetComposition`, no synthetic composition injection.
 
 ## Status
 
-- (pending first run)
+All six combos succeeded on the first run (2026-12-21, run 50793484700;
+Ubuntu 26.04 runner, Chrome 159.0.8154.58, Firefox 162.0.1, fcitx5 5.1.19).
+Traces committed under `traces/vm/`:
+
+| Trace | Events | Converted |
+|---|---|---|
+| `vm-chrome-159-ubuntu-26-04-github-actions-vm-fcitx5-mozc-ja-confirm-then-submit` | 42 | にほん → 日本 |
+| `vm-chrome-159-ubuntu-26-04-github-actions-vm-fcitx5-hangul-ko-select-then-submit` | 31 | gks → 한 |
+| `vm-chrome-159-ubuntu-26-04-github-actions-vm-fcitx5-pinyin-zh-candidate-select` | 38 | nihao → 你好 |
+| `vm-firefox-162-ubuntu-26-04-github-actions-vm-fcitx5-mozc-ja-confirm-then-submit` | 43 | にほん → 日本 |
+| `vm-firefox-162-ubuntu-26-04-github-actions-vm-fcitx5-hangul-ko-select-then-submit` | 31 | gks → 한 |
+| `vm-firefox-162-ubuntu-26-04-github-actions-vm-fcitx5-pinyin-zh-candidate-select` | 39 | nihao → 你好 |
+
+Notes from the traces: the confirming Enter in the Japanese task arrives
+as `key: "Process", keyCode: 229, isComposing: true`; only the second
+Enter is a plain `Enter` (13, not composing). Chrome marks
+`compositionend` `isTrusted: false` even for this real IME input (the
+capture page already exempts it); Firefox events are all trusted.
+No failures so far; nothing was dropped.
