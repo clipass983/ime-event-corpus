@@ -84,3 +84,12 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   tolerant box reads (blind Enter/Enter fallback; trace still only
   kept if it contains composition events and 日本), and the かな-key
   experiment moved before the slow TextEdit one.
+- Run 6: Chrome trace reproduced (43 events; this time kana-key alone
+  was not enough, Ctrl+Space cycle after the TextEdit experiment
+  yielded あ — the experiment sequence as a whole is the recipe).
+  Safari WebDriver wedged on every JS/screenshot call after typing
+  (60 s timeouts ate the 10 min step budget, no summary.json).
+  Run 7: Safari box reads / Stop / #out via AppleScript
+  `do JavaScript` (AllowJavaScriptFromAppleEvents enabled), WebDriver
+  only for navigation/fields/Start, 20 s timeouts, no Safari
+  screenshots.

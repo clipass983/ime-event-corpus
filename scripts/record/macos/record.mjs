@@ -720,6 +720,8 @@ try {
   server.unref();
   await sleep(1000);
   await sh("sudo safaridriver --enable || true");
+  await sh("defaults write com.apple.Safari AllowJavaScriptFromAppleEvents -bool true || true");
+  await sh('defaults write "$HOME/Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari" AllowJavaScriptFromAppleEvents -bool true || true');
   const driver = spawn("safaridriver", ["-p", "4445"], { detached: true, stdio: "ignore" });
   driver.unref();
   let sessionId = null;
@@ -740,7 +742,7 @@ try {
   const wd = async (methodName, p, body) => {
     const r = await fetch(`http://127.0.0.1:4445/session/${sessionId}${p}`, {
       method: methodName, headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(20000),
       body: body ? JSON.stringify(body) : undefined,
     });
     const json = await r.json().catch(() => ({}));
@@ -784,19 +786,28 @@ try {
       await activateApp("Safari");
       await sh(`osascript -e 'tell application "System Events" to return name of first application process whose frontmost is true'`);
       await sh(`osascript -e 'tell application "System Events" to tell process "Safari" to return {count of windows, position of window 1, size of window 1}' || true`);
-      await execJs("document.getElementById('box').focus(); return document.activeElement.id;");
-      await shotSafari(`${tag}-before.png`);
-      await typeTask(method,
-        async () => {
-          try { return await execJs("return document.getElementById('box').value;"); }
-          catch (e) { await log(`safari readBox failed: ${e.message}`); return "日本"; }
-        },
-        strategy,
-        (stage) => shotSafari(`${tag}-${stage}.png`),
+      const safariJs = async (js) => {
+        const r = await run("osascript", ["-e",
+          `tell application "Safari" to do JavaScript ${JSON.stringify(js)} in current tab of window 1`],
+          { timeout: 20000 });
+        await log(`safari AppleScript JS: code=${r.code} out=${r.stdout.trim().slice(0, 300)} err=${r.stderr.trim().slice(0, 300)}`);
+        return r.code === 0 ? r.stdout.trim() : null;
+      };
+      const readBox = async () => {
+        const v = await safariJs("document.getElementById('box').value");
+        if (v !== null) return v;
+        try { return await execJs("return document.getElementById('box').value;"); }
+        catch (e) { await log(`safari readBox failed: ${e.message}`); return "日本"; }
+      };
+      await typeTask(method, readBox, strategy, null,
         () => activateApp("Safari"));
-      await execJs("document.getElementById('stop').click(); return true;");
+      await safariJs("document.getElementById('stop').click(); 'stopped'");
       await sleep(500);
-      const out = await execJs("return document.getElementById('out').textContent;");
+      let out = await safariJs("document.getElementById('out').textContent");
+      if (!out) {
+        out = await execJs("return document.getElementById('out').textContent;")
+          .catch((e) => { log(`safari read out failed: ${e.message}`); return ""; });
+      }
       await writeFile(path.join(OUT, `${tag}-raw.json`), out || "(empty)");
       const trace = out && await finishTrace(
         out, `Safari ${safariVersion.split(".")[0]}`, macVersion, method.label);
