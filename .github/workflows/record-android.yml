@@ -1,0 +1,60 @@
+name: Record Android emulator trace
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-android]
+    paths:
+      - .github/workflows/record-android.yml
+      - scripts/record/android/**
+      - "!scripts/record/android/STATUS.md"
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - uses: android-actions/setup-android@v3
+      - name: Install emulator + system image
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis_playstore;x86_64"
+      - name: Record
+        id: record
+        continue-on-error: true
+        run: bash scripts/record/android/record.sh 2>&1 | tee out-record.log; echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"; mkdir -p out; cp out-record.log out/record.log
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: record-android-output
+          path: out/
+          if-no-files-found: ignore
+      - name: Publish output branch
+        if: always()
+        run: |
+          rm -rf /tmp/outrepo && mkdir -p /tmp/outrepo/out
+          cp -r out/* /tmp/outrepo/out/ 2>/dev/null || true
+          cd /tmp/outrepo
+          git init -q -b record-output-android
+          git config user.name clipasu
+          git config user.email donguri5656.san3@gmail.com
+          git add -A
+          git commit -qm "android record output run ${{ github.run_id }} attempt ${{ github.run_attempt }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:record-output-android
+      - name: Fail if recording failed
+        if: steps.record.outputs.rc != '0'
+        run: |
+          echo "recording failed rc=${{ steps.record.outputs.rc }}; see record-output-android branch"
+          cat out/summary.txt 2>/dev/null || true
+          exit 1
