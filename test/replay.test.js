@@ -7,7 +7,8 @@ import { validateFile } from "../scripts/validate-file.js";
 
 test("all bundled traces validate", async () => {
   const dir = new URL("../traces/", import.meta.url);
-  const files = (await readdir(dir)).filter((name) => name.endsWith(".json"));
+  const files = (await readdir(dir, { recursive: true }))
+    .filter((name) => name.endsWith(".json"));
   assert.ok(files.length >= 3);
   for (const file of files) {
     const trace = JSON.parse(await readFile(new URL(file, dir), "utf8"));
@@ -34,7 +35,7 @@ test("invalid traces are rejected with reasons", () => {
 
 
 const fixture = {
-  schemaVersion: 2, id: "synthetic-unit", synthetic: true, task: "unit",
+  schemaVersion: 2, id: "synthetic-unit", synthetic: true, provenance: "synthetic", task: "unit",
   environment: { language: "ko", os: "test", ime: "test", browser: "test" },
   events: [{ t: 0, type: "input", valueAtEvent: "한" }],
 };
@@ -110,4 +111,6 @@ test("file name and synthetic labels agree in both directions", () => {
   assert.match(validateFile("synthetic-other.json", fixture).join(), /filename/);
   assert.match(validateFile("synthetic-unit.json", { ...fixture, synthetic: false }).join(), /prefix/);
   assert.match(validateFile("unit.json", { ...fixture, id: "unit" }).join(), /prefix/);
+  assert.deepEqual(validateFile("synthetic/synthetic-unit.json", fixture), []);
+  assert.match(validateFile("device/synthetic-unit.json", fixture).join(), /directory/);
 });

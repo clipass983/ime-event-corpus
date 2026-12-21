@@ -2,12 +2,15 @@
 
 [日本語](README.ja.md) · [Record one trace](https://clipass983.github.io/ime-event-corpus/) · [JSON Schema](schema/trace.schema.json)
 
-**Current coverage is one real recording and three synthetic examples.**
-The real trace is Japanese on Chrome 159 / Windows 11 / Microsoft IME
-(56 events). The goal is a public set of reproducible IME event sequences
-for regression tests. The synthetic examples model Japanese confirmation
-in two event orders and a Korean Space followed by Enter; they establish
-no browser behavior. Every other environment is still wanted.
+**Current coverage is two device recordings and three synthetic
+examples.** The device traces are Japanese on Chrome 159 / Windows 11 /
+Microsoft IME and Safari / iOS 18.7 (iPhone). Traces are separated by
+provenance under `traces/` — `device/` (real hardware, contributions),
+`vm/` and `emulator/` and `simulator/` (automated recordings through a
+real IME on virtual hardware), and `synthetic/` (hand-written examples,
+which establish no browser behavior). See
+[traces/README.md](traces/README.md). Every other device environment is
+still wanted.
 
 ## Contribute in one browser
 
@@ -17,7 +20,7 @@ Choose a task and enter language, OS, browser and IME with versions. Press
 Start, do the task once, then Stop. The textarea allows normal editing.
 Review the JSON for private data, then press **Submit via GitHub**. It
 copies the JSON and opens GitHub's new-file page with the
-`traces/<id>.json` filename filled in; paste once and open the pull
+`traces/device/<id>.json` filename filled in; paste once and open the pull
 request — no download needed.
 See [the checklist](CONTRIBUTING.md) for mobile instructions and what to report.
 
@@ -40,7 +43,7 @@ import assert from "node:assert/strict";
 import { attachEnterHandler } from "ime-event-corpus";
 import { replayTrace } from "ime-event-corpus/replay";
 
-const trace = JSON.parse(await readFile("traces/synthetic-safari-ja-confirm-enter.json", "utf8"));
+const trace = JSON.parse(await readFile("traces/synthetic/synthetic-safari-ja-confirm-enter.json", "utf8"));
 const box = document.createElement("textarea");
 let t = 0;
 const submissions = [];

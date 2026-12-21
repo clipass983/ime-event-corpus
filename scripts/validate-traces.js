@@ -2,16 +2,21 @@ import { readdir, readFile } from "node:fs/promises";
 import { validateFile } from "./validate-file.js";
 
 const dir = new URL("../traces/", import.meta.url);
-const files = (await readdir(dir)).filter((name) => name.endsWith(".json"));
+const entries = await readdir(dir, { recursive: true });
+const files = entries.filter((name) => name.endsWith(".json")).sort();
 let failed = false;
+const counts = {};
 for (const file of files) {
-  const trace = JSON.parse(await readFile(new URL(encodeURIComponent(file), dir), "utf8"));
+  const trace = JSON.parse(
+    await readFile(new URL(file.split("/").map(encodeURIComponent).join("/"), dir), "utf8"));
   const errors = validateFile(file, trace);
   if (errors.length) {
     failed = true;
     console.error(`${file}: ${errors.join("; ")}`);
   } else {
-    console.log(`${file}: ok (${trace.events.length} events${trace.synthetic ? ", synthetic" : ""})`);
+    counts[trace.provenance] = (counts[trace.provenance] ?? 0) + 1;
+    console.log(`${file}: ok (${trace.events.length} events)`);
   }
 }
+console.log("counts:", JSON.stringify(counts));
 process.exit(failed ? 1 : 0);

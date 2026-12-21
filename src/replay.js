@@ -14,6 +14,13 @@ export function validateTrace(trace) {
   if (!nonempty(trace.task)) errors.push("task is required");
   if ((v2 || "synthetic" in trace) && typeof trace.synthetic !== "boolean")
     errors.push("synthetic must be boolean");
+  const provenances = ["device", "vm", "emulator", "simulator", "synthetic"];
+  if ((v2 || "provenance" in trace) && !provenances.includes(trace.provenance))
+    errors.push("provenance must be device, vm, emulator, simulator or synthetic");
+  if (trace.synthetic === true && trace.provenance !== "synthetic")
+    errors.push("synthetic traces must have provenance synthetic");
+  if (trace.provenance === "synthetic" && trace.synthetic !== true)
+    errors.push("provenance synthetic requires synthetic true");
   if ("capturedAt" in trace) {
     const date = trace.capturedAt;
     if (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date) ||

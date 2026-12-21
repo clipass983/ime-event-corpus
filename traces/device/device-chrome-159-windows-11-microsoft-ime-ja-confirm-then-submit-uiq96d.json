@@ -1,6 +1,7 @@
 {
   "schemaVersion": 2,
   "synthetic": false,
+  "provenance": "device",
   "id": "device-chrome-159-windows-11-microsoft-ime-ja-confirm-then-submit-uiq96d",
   "task": "ja-confirm-then-submit",
   "capturedAt": "2026-12-21",

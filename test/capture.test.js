@@ -80,7 +80,7 @@ test("same-tick mobile input snapshots survive stop, metadata edits and restart"
   assert.equal(ui.opened.length, 1);
   const submitUrl = new URL(ui.opened[0]);
   assert.equal(submitUrl.origin + submitUrl.pathname,
-    "https://github.com/clipass983/ime-event-corpus/new/main/traces");
+    "https://github.com/clipass983/ime-event-corpus/new/main/traces/device");
   assert.equal(submitUrl.searchParams.get("filename"), trace.id + ".json");
   assert.deepEqual(JSON.parse(submitUrl.searchParams.get("value")), trace);
   ui.copy.emit("click");

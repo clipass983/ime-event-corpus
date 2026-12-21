@@ -55,7 +55,7 @@ test("every synthetic trace: confirming Enter blocked, final Enter submits", asy
     "synthetic-korean-select-then-submit",
   ]) {
     const trace = JSON.parse(
-      await readFile(new URL(`../traces/${name}.json`, import.meta.url), "utf8")
+      await readFile(new URL(`../traces/synthetic/${name}.json`, import.meta.url), "utf8")
     );
     let time = 0;
     const guard = createImeGuard({ cooldownMs: 50, now: () => time });

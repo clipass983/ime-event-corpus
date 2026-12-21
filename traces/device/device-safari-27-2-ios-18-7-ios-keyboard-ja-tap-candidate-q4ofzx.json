@@ -1,6 +1,7 @@
 {
   "schemaVersion": 2,
   "synthetic": false,
+  "provenance": "device",
   "id": "device-safari-27-2-ios-18-7-ios-keyboard-ja-tap-candidate-q4ofzx",
   "task": "ja-tap-candidate",
   "capturedAt": "2026-12-21",

@@ -27,7 +27,11 @@
     },
     "synthetic": {
       "type": "boolean",
-      "description": "True for hand-written examples. Real-device traces must omit this or set false."
+      "description": "True only for hand-written examples (provenance synthetic)."
+    },
+    "provenance": {
+      "enum": ["device", "vm", "emulator", "simulator", "synthetic"],
+      "description": "Where the trace was captured. Must match the traces/<provenance>/ directory and the id prefix."
     },
     "capturedAt": {
       "type": "string",
@@ -198,7 +202,8 @@
   },
   "then": {
     "required": [
-      "synthetic"
+      "synthetic",
+      "provenance"
     ],
     "properties": {
       "events": {

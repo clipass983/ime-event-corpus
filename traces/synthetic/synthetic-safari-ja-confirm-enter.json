@@ -1,0 +1,68 @@
+{
+  "environment": {
+    "browser": "Safari-like",
+    "ime": "Japanese IME",
+    "language": "ja",
+    "os": "synthetic"
+  },
+  "events": [
+    {
+      "data": "",
+      "t": 0,
+      "type": "compositionstart",
+      "valueAfter": ""
+    },
+    {
+      "data": "にほん",
+      "t": 80,
+      "type": "compositionupdate",
+      "valueAfter": "にほん"
+    },
+    {
+      "data": "にほん",
+      "inputType": "insertCompositionText",
+      "isComposing": true,
+      "t": 90,
+      "type": "input",
+      "valueAfter": "にほん"
+    },
+    {
+      "data": "日本",
+      "t": 400,
+      "type": "compositionend",
+      "valueAfter": "日本"
+    },
+    {
+      "code": "Enter",
+      "isComposing": false,
+      "key": "Enter",
+      "keyCode": 229,
+      "t": 405,
+      "type": "keydown",
+      "valueAfter": "日本"
+    },
+    {
+      "code": "Enter",
+      "isComposing": false,
+      "key": "Enter",
+      "keyCode": 13,
+      "t": 430,
+      "type": "keyup",
+      "valueAfter": "日本"
+    },
+    {
+      "code": "Enter",
+      "isComposing": false,
+      "key": "Enter",
+      "keyCode": 13,
+      "t": 900,
+      "type": "keydown",
+      "valueAfter": "日本"
+    }
+  ],
+  "id": "synthetic-safari-ja-confirm-enter",
+  "schemaVersion": 1,
+  "synthetic": true,
+  "provenance": "synthetic",
+  "task": "ja-confirm-then-submit"
+}

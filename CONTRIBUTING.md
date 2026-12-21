@@ -18,10 +18,11 @@
    The page sends no trace. Your keyboard, synced clipboard and download
    folder may have their own data policies. Discard and repeat if private
    data appears. Never edit the event sequence to match expectations.
-5. Press **Submit via GitHub**: it opens GitHub's new-file editor with
-   `traces/<id>.json` already filled in, so you only propose the file and
-   create the pull request. Downloading the JSON or copying the preview
-   into `traces/<id>.json` yourself also works. Keep the generated version
+5. Press **Submit via GitHub**: it copies the JSON and opens GitHub's
+   new-file editor with the `traces/device/<id>.json` filename filled in;
+   paste once, propose the file, and create the pull request.
+   Downloading the JSON or copying the preview into
+   `traces/device/<id>.json` yourself also works. Keep the generated version
    and flags. CI runs `npm test` and `npm run validate`. One environment
    per PR is enough.
 
@@ -39,9 +40,14 @@ structure and timing only. It cannot prove device origin or intent.
 
 ## Development
 
-Keep hand-written or automated examples marked `synthetic: true` with
-a `synthetic-` id and filename. Use v2 for new recordings. Include a
+Traces live under `traces/<provenance>/` where provenance is `device`,
+`vm`, `emulator`, `simulator` or `synthetic`; the directory, the JSON
+`provenance` field and the id prefix must agree. Hand-written examples
+are `synthetic: true` under `traces/synthetic/`. Automated recordings
+through a real IME on virtual hardware go under `vm/`, `emulator/` or
+`simulator/` and are never relabeled as device traces. Use v2 for new
+recordings. Include a
 regression test for guard or replay changes. Label hypotheses clearly.
 The JSON Schema covers structure. Runtime validation additionally checks
-time order and UTF-16 selection bounds. The CLI checks filenames and
-synthetic prefixes. Keep the project dependency-free and MIT licensed.
+time order and UTF-16 selection bounds. The CLI checks filenames,
+directories, id prefixes and provenance agreement. Keep the project dependency-free and MIT licensed.
