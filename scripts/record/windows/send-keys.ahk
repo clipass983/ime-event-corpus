@@ -90,6 +90,12 @@ Loop, % A_Args.Length() - 2 {
         } else {
             Log(token " ERROR no default IME window")
         }
+    } else if (SubStr(token, 1, 6) = "CLICK:") {
+        coords := StrSplit(SubStr(token, 7), ",")
+        MouseMove, % coords[1], % coords[2], 5
+        Sleep, 200
+        Click
+        Sleep, 300
     } else if (SubStr(token, 1, 5) = "TYPE:") {
         text := SubStr(token, 6)
         Loop, Parse, text

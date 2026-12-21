@@ -224,6 +224,29 @@ function desktopScreenshot(name) {
   ], { encoding: "utf8", timeout: 20000 });
   log("desktop screenshot", name, (r.stdout || "").trim(), (r.stderr || "").trim());
 }
+// Screen coordinates of an element's center, for a real mouse click.
+// CDP focus alone is not enough: when AutoHotkey activates the browser
+// window, Chrome puts keyboard focus in the omnibox, and typed keys go
+// there instead of the textarea (seen in run 50793591118 screenshots).
+async function clickToken(elementId) {
+  const g = await evaluate(`(() => {
+    const el = document.getElementById(${JSON.stringify(elementId)});
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.round(window.screenX + (window.outerWidth - window.innerWidth) / 2
+        + r.left + r.width / 2),
+      y: Math.round(window.screenY + (window.outerHeight - window.innerHeight)
+        + r.top + Math.min(r.height / 2, 40)),
+      rect: [r.left, r.top, r.width, r.height],
+      inner: [window.innerWidth, window.innerHeight],
+      outer: [window.outerWidth, window.outerHeight],
+      screen: [window.screenX, window.screenY],
+    };
+  })()`);
+  log("click point", elementId, JSON.stringify(g));
+  return `CLICK:${g.x},${g.y}`;
+}
 function ahk(tokens) {
   log("ahk", tokens.join(" "));
   const r = spawnSync(ahkExe, [
@@ -247,22 +270,26 @@ writeFileSync(probePath,
 await navigate(pathToFileURL(probePath).href);
 await sleep(800);
 
+// Order matters: toggles flip state, and Win+Space switches the input
+// language away entirely, so it goes last. In run 50793591118 the IME was
+// off initially and vkF3 (Hankaku/Zenkaku) turned it on.
 const strategies = [
   { name: "already-on", tokens: [] },
-  { name: "ime-on-wm", tokens: ["IME_ON"] },
   { name: "vkf3-hankaku-zenkaku", tokens: ["VK_F3"] },
   { name: "alt-backquote", tokens: ["ALT_BACKQUOTE"] },
   { name: "vkf4", tokens: ["VK_F4"] },
-  { name: "win-space+ime-on", tokens: ["WIN_SPACE", "SLEEP:600", "IME_ON"] },
-  { name: "ctrl-space", tokens: ["CTRL_SPACE"] },
+  { name: "ime-on-wm", tokens: ["IME_ON"] },
   { name: "vkf3-again", tokens: ["VK_F3"] },
-  { name: "ime-on+vkf3", tokens: ["IME_ON", "VK_F3"] },
+  { name: "ctrl-space", tokens: ["CTRL_SPACE"] },
+  { name: "win-space+vkf3", tokens: ["WIN_SPACE", "SLEEP:600", "VK_F3"] },
+  { name: "win-space+vkf3-again", tokens: ["WIN_SPACE", "SLEEP:600", "VK_F3"] },
 ];
 let winningStrategy = null;
 for (const strategy of strategies) {
   await evaluate(`(() => { const el = document.getElementById('probe');
     el.value = ''; el.focus(); return true; })()`);
-  ahk([...strategy.tokens, "SLEEP:500", `TYPE:${cfg.probeType}`, "SLEEP:700"]);
+  const click = await clickToken("probe");
+  ahk([click, ...strategy.tokens, "SLEEP:500", `TYPE:${cfg.probeType}`, "SLEEP:700"]);
   const value = await evaluate("document.getElementById('probe').value");
   log("probe", strategy.name, "value=", JSON.stringify(value));
   result.attempts.push({ strategy: strategy.name, probeValue: value });
@@ -284,8 +311,23 @@ if (!winningStrategy) {
   proc.kill();
   process.exit(1);
 }
-// Cancel the probe composition; IME open status belongs to the window and
-// carries over to the capture page in the same tab.
+// Cancel the probe composition, then check whether IME open status
+// survives navigation + a fresh click into a textarea. If it does not,
+// the recording itself must toggle the IME on after clicking the box
+// (the real-device trace also starts with a Hankaku key, so that is
+// authentic, not contamination).
+ahk(["KEY:Escape", "SLEEP:400"]);
+await navigate(pathToFileURL(probePath).href);
+await sleep(800);
+await evaluate("document.getElementById('probe').focus(); 'focused'");
+ahk([await clickToken("probe"), "SLEEP:400", `TYPE:${cfg.probeType}`, "SLEEP:700"]);
+const persistValue = await evaluate("document.getElementById('probe').value");
+const imePersists = cfg.probeExpect.test(persistValue) &&
+  !(lang === "zh" && persistValue === cfg.probeType);
+result.imePersistsAcrossNavigation = imePersists;
+result.persistProbeValue = persistValue;
+log("persistence probe value=", JSON.stringify(persistValue),
+  "persists=", imePersists);
 ahk(["KEY:Escape", "SLEEP:400"]);
 
 // ---- capture page ----
@@ -327,6 +369,12 @@ if (recordingState.boxDisabled) {
   process.exit(1);
 }
 await evaluate("document.getElementById('box').focus(); 'focused'");
+// Real click so OS keystrokes land in the textarea, not the omnibox.
+// If IME open status did not survive navigation, toggle it on now;
+// that Hankaku key is part of the recorded trace, as on a real device.
+const boxClick = await clickToken("box");
+ahk(imePersists ? [boxClick, "SLEEP:400"]
+  : [boxClick, "SLEEP:400", "VK_F3", "SLEEP:600"]);
 desktopScreenshot(`desktop-before-${browserName}-${lang}.png`);
 
 for (let i = 0; i < cfg.phases.length; i++) {
