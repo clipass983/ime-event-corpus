@@ -8,6 +8,7 @@ OUT=out; mkdir -p "$OUT/dumps" "$OUT/shots"
 SUM="$OUT/summary.txt"; : > "$SUM"
 log(){ echo "[$(date +%T)] $*"; }
 kv(){ echo "$1=$2" >> "$SUM"; log "$1=$2"; }
+adb(){ timeout 60 command adb "$@"; }
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/dumps/$1.xml" >/dev/null 2>&1; }
@@ -40,9 +41,12 @@ log "booting emulator"
 nohup emulator -avd emu -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
   -accel on -memory 4096 -cores 4 -no-snapshot -wipe-data >"$OUT/emulator.log" 2>&1 &
 adb wait-for-device
-for i in $(seq 1 120); do
+for i in $(seq 1 90); do
   B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-  [ "$B" = 1 ] && break; sleep 5
+  [ "$B" = 1 ] && break
+  if ! pgrep -f "emulator -avd emu" >/dev/null; then log "emulator process died"; tail -n 50 "$OUT/emulator.log"; break; fi
+  [ $((i % 6)) = 0 ] && log "boot wait $i boot_completed=${B:-?} $(adb devices | tail -n +2 | head -1)"
+  sleep 5
 done
 kv boot_completed "${B:-timeout}"
 sleep 5

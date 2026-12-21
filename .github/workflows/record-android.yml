@@ -9,10 +9,13 @@ on:
       - "!scripts/record/android/STATUS.md"
 permissions:
   contents: write
+concurrency:
+  group: record-android
+  cancel-in-progress: true
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +39,7 @@ jobs:
       - name: Record
         id: record
         continue-on-error: true
+        timeout-minutes: 18
         run: bash scripts/record/android/record.sh 2>&1 | tee out-record.log; echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"; mkdir -p out; cp out-record.log out/record.log
       - name: Upload artifact
         if: always()

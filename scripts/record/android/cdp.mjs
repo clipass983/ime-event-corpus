@@ -6,7 +6,7 @@
 const base = "http://127.0.0.1:9222";
 
 async function targets() {
-  const res = await fetch(base + "/json/list");
+  const res = await fetch(base + "/json/list", { signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error("json/list " + res.status);
   return res.json();
 }
@@ -24,7 +24,7 @@ if (!page) { console.error("no page target", JSON.stringify(list)); process.exit
 console.error("target:", page.url);
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+await new Promise((res, rej) => { const t=setTimeout(()=>rej(new Error("ws open timeout")),10000); ws.onopen=()=>{clearTimeout(t);res()}; ws.onerror=(e)=>{clearTimeout(t);rej(e)}; });
 const result = await new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error("cdp timeout")), 15000);
   ws.onmessage = (ev) => {
