@@ -158,7 +158,7 @@ snap capture-page
 read -r SCR_W SCR_H <<<"$(adb shell wm size | sed 's/.*: //;s/x/ /' | tr -d '\r')"
 log "screen ${SCR_W}x${SCR_H}" 
 letter_pos(){ case "$1" in
-  n) echo "2 0.70";; i) echo "0 0.75";; h) echo "1 0.60";; o) echo "0 0.85";;
+  n) echo "2 0.70";; i) echo "0 0.75";; h) echo "1 0.55";; o) echo "0 0.85";;
 esac }
 # Row y-centers as screen fractions, measured from a Gboard screenshot on
 # this image/profile: suggestion strip ~0.67, qwerty 0.715, asdf 0.78,
@@ -248,7 +248,7 @@ if [ "$CANDIDATE_TAP" = yes ]; then
   sleep 1.5; snap rec-candidate; kv rec_candidate_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; else adb shell input keyevent 66; sleep 1; fi
 else
-  if [ "$METHOD" = tap ]; then tap_row3 0.55; else adb shell input keyevent 62; sleep 1; fi
+  if [ "$METHOD" = tap ]; then tap_row3 0.45; else adb shell input keyevent 62; sleep 1; fi
   snap rec-converted; kv rec_converted_box "$(box_val)"
   if [ "$METHOD" = tap ]; then tap_row3 0.92; tap_row3 0.92; else adb shell input keyevent 66; sleep 1; adb shell input keyevent 66; sleep 1; fi
 fi
