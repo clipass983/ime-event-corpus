@@ -59,3 +59,11 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   reach it. Run 3: add parent HIToolbox entry + `TISEnableInputSource`
   on the parent before selecting the mode, scan all menu-bar items,
   split brew installs, add Safari frontmost/window diagnostics.
+- Run 3: parent entry fixed selection (`selectStatus=0`, current =
+  Kotoeri RomajiTyping.Japanese) but Chrome still typed ASCII, and
+  Safari never became frontmost (Chrome stayed front). Run 4:
+  experiments to isolate (TextEdit probe, かな key, Ctrl+Space cycle
+  with hotkeys enabled, Chrome restart after enable+select, Control
+  Center menu dump); record in whatever state first yields kana
+  without re-switching; quit Chrome before Safari and force Safari
+  frontmost.

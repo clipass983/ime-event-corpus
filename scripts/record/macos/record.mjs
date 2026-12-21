@@ -523,48 +523,148 @@ if (working.length === 0) {
 }
 await log(`working typing methods: ${working.join(",") || "(none)"}`);
 
-// --- enable Japanese, then probe switch strategies (type "a" -> あ?) ---
+// --- enable Japanese, then experiment until Chrome types kana ---
+// Run 3: TIS select succeeded (current = Kotoeri RomajiTyping.Japanese)
+// but Chrome still typed ASCII. Isolate system vs Chrome and try
+// restart / toggle-cycle / menu routes. Whatever state first yields
+// kana is kept for the record attempt (no re-switching).
 await enableJapanese();
-let foundStrategy = null;
-for (const strategy of switchStrategies) {
+await tis(["select-japanese"]);
+await sh("ps aux | grep -iE 'kotoeri|textinput' | grep -v grep || true");
+
+async function probeChrome(label) {
+  await cdp.send("Page.navigate", { url: "file:///tmp/probe.html" });
+  await sleep(1000);
+  await cdp.evaluate("document.getElementById('probe').value=''; document.getElementById('probe').focus(); true");
+  await cdp.send("Page.bringToFront").catch(() => {});
+  await activateApp("Google Chrome");
+  await cdp.evaluate("document.getElementById('probe').focus(); document.activeElement.id");
+  await methods.osascript.type(["a"]);
+  await sleep(500);
+  const value = await cdp.evaluate("document.getElementById('probe').value");
+  const current = await currentSourceId();
+  summary.switchProbe[label] = { value, current };
+  await log(`experiment ${label}: probe=${JSON.stringify(value)} current=${current}`);
+  await cdp.screenshot(`experiment-${label}.png`);
+  return value;
+}
+const isKana = (v) => /[぀-ヿ]/.test(v);
+let foundRecipe = null;
+
+if (!foundRecipe && isKana(await probeChrome("tis-selected"))) foundRecipe = "tis-selected";
+
+if (!foundRecipe) {
+  // Diagnostic: does a native app get kana?
   try {
-    await cdp.send("Page.navigate", { url: "file:///tmp/probe.html" });
+    await sh("open -a TextEdit; sleep 3; true");
+    await activateApp("TextEdit");
+    await sh(`osascript -e 'tell application "TextEdit" to make new document' || true`);
     await sleep(1000);
-    await cdp.evaluate("document.getElementById('probe').value=''; document.getElementById('probe').focus(); true");
-    await cdp.send("Page.bringToFront").catch(() => {});
-    await activateApp("Google Chrome");
-    await cdp.evaluate("document.getElementById('probe').focus(); document.activeElement.id");
-    await applySwitch(strategy);
-    // Re-focus Chrome after strategies that activate other apps / menus.
-    await activateApp("Google Chrome");
-    await cdp.evaluate("document.getElementById('probe').focus(); document.activeElement.id");
     await methods.osascript.type(["a"]);
     await sleep(500);
-    const value = await cdp.evaluate("document.getElementById('probe').value");
-    const current = await currentSourceId();
-    summary.switchProbe[strategy.name] = { value, current };
-    await log(`switch probe ${strategy.name}: probe=${JSON.stringify(value)} current=${current}`);
-    await cdp.screenshot(`switch-${strategy.name}.png`);
-    if (/[぀-ヿ]/.test(value)) { foundStrategy = strategy; break; }
-  } catch (e) {
-    summary.switchProbe[strategy.name] = { error: e.message };
-    await log(`switch probe ${strategy.name} error: ${e.message}`);
+    const r = await run("osascript",
+      ["-e", 'tell application "TextEdit" to get text of document 1']);
+    summary.switchProbe["textedit"] = { value: r.stdout.trim(), current: await currentSourceId() };
+    await log(`experiment textedit: text=${JSON.stringify(r.stdout.trim())} err=${r.stderr.trim()}`);
+    await sh(`osascript -e 'tell application "TextEdit" to quit saving no' || true`);
+  } catch (e) { await log(`textedit experiment error: ${e.message}`); }
+}
+
+if (!foundRecipe) {
+  await activateApp("Google Chrome");
+  await methods.osascript.type(["kana"]);
+  if (isKana(await probeChrome("kana-key"))) foundRecipe = "kana-key";
+}
+
+if (!foundRecipe) {
+  // Ctrl+Space cycle: toggle away and back with Chrome frontmost.
+  const hk = (params) => "<dict><key>enabled</key><true/><key>value</key><dict>" +
+    `<key>parameters</key><array>${params.map((x) => `<integer>${x}</integer>`).join("")}</array>` +
+    "<key>type</key><string>standard</string></dict></dict>";
+  await sh(`defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 60 '${hk([32, 49, 262144])}'`);
+  await sh(`defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 61 '${hk([32, 49, 786432])}'`);
+  await sh("/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null; sleep 1; true");
+  await activateApp("Google Chrome");
+  await cdp.evaluate("document.getElementById('probe').focus(); true").catch(() => {});
+  await methods.osascript.type(["ctrl-space"]);
+  await sleep(800);
+  await log(`after ctrl-space #1 current=${await currentSourceId()}`);
+  await methods.osascript.type(["ctrl-space"]);
+  await sleep(800);
+  await log(`after ctrl-space #2 current=${await currentSourceId()}`);
+  if (isKana(await probeChrome("ctrl-space-cycle"))) foundRecipe = "ctrl-space-cycle";
+}
+
+if (!foundRecipe) {
+  // Restart Chrome now that Japanese is enabled+selected.
+  await sh(`osascript -e 'tell application "Google Chrome" to quit' || true`);
+  await sleep(3000);
+  const chrome2 = spawn(chromeBin, [
+    "--remote-debugging-port=9222", "--user-data-dir=/tmp/chrome-profile-ime",
+    "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+    "--window-size=1280,1000", "--window-position=40,40", "about:blank",
+  ], { detached: true, stdio: "ignore" });
+  chrome2.unref();
+  cdp = null;
+  for (let i = 0; i < 40 && !cdp; i++) {
+    await sleep(1000);
+    try {
+      const targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+      const page = targets.find((t) => t.type === "page");
+      if (page) cdp = await CDP.connect(page.webSocketDebuggerUrl);
+    } catch { /* not up yet */ }
+  }
+  if (!cdp) throw new Error("Chrome CDP did not come back after restart");
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+  await log("Chrome restarted, CDP reconnected");
+  if (isKana(await probeChrome("chrome-restart"))) foundRecipe = "chrome-restart";
+  if (!foundRecipe) {
+    await tis(["select-japanese"]);
+    if (isKana(await probeChrome("chrome-restart-tis"))) foundRecipe = "chrome-restart-tis";
+  }
+  if (!foundRecipe) {
+    await activateApp("Google Chrome");
+    await methods.osascript.type(["kana"]);
+    if (isKana(await probeChrome("chrome-restart-kana"))) foundRecipe = "chrome-restart-kana";
   }
 }
-summary.switchStrategy = foundStrategy?.name ?? null;
-await log(`switch strategy found: ${summary.switchStrategy}`);
+
+if (!foundRecipe) {
+  // Input menu via Control Center process (menu extras live there).
+  const scan = await run("osascript", ["-e", `
+    tell application "System Events"
+      tell process "Control Center"
+        set report to ""
+        repeat with i from 1 to count of menu bar items of menu bar 1
+          set report to report & "item" & i & "=" & (description of menu bar item i of menu bar 1) & " | "
+        end repeat
+        return report
+      end tell
+    end tell`], { timeout: 30000 });
+  await log(`control center menu bar: code=${scan.code} ${scan.stdout.trim()} ${scan.stderr.trim()}`);
+  summary.switchProbe["control-center-menu"] = { value: scan.stdout.trim() };
+}
+summary.switchStrategy = foundRecipe;
+await log(`kana recipe found: ${foundRecipe}`);
 
 // --- Chrome record attempts ---
 const attemptMethods = working.length ? working.slice(0, 2) : ["osascript"];
-const strategiesToTry = foundStrategy ? [foundStrategy]
-  : switchStrategies.filter((s) => ["tis", "kana-key"].includes(s.name));
+const tisKana = {
+  name: "tis-kana", toggle: false,
+  async apply() {
+    await tis(["select-japanese"]);
+    await methods.osascript.type(["kana"]);
+  },
+};
+const strategiesToTry = [null, tisKana];
 let chromeDone = false;
 outer:
 for (const methodName of attemptMethods) {
   for (const strategy of strategiesToTry) {
     const method = methods[methodName];
-    const tag = `chrome-${methodName}-${strategy.name}`;
-    const attempt = { method: methodName, strategy: strategy.name };
+    const tag = `chrome-${methodName}-${strategy?.name ?? "keep-state"}`;
+    const attempt = { method: methodName, strategy: strategy?.name ?? "keep-state" };
     summary.chromeAttempts.push(attempt);
     try {
       await log(`=== attempt ${tag} ===`);
@@ -612,6 +712,8 @@ try {
     ["read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"])).stdout.trim();
   summary.environment.safari = safariVersion;
   await log(`Safari version: ${safariVersion}`);
+  await sh(`osascript -e 'tell application "Google Chrome" to quit' || true`);
+  await sleep(2000);
   const server = spawn("python3", ["-m", "http.server", "8765", "--bind", "127.0.0.1"],
     { cwd: ROOT, detached: true, stdio: "ignore" });
   server.unref();
@@ -651,7 +753,7 @@ try {
   };
   const methodName = attemptMethods[0];
   const method = methods[methodName];
-  for (const strategy of strategiesToTry) {
+  for (const strategy of [tisKana]) {
     const tag = `safari-${methodName}-${strategy.name}`;
     const attempt = { method: methodName, strategy: strategy.name };
     summary.safariAttempts.push(attempt);
@@ -673,6 +775,8 @@ try {
       }));
       await execJs("document.getElementById('start').click(); return document.getElementById('status').textContent;");
       await sleep(400);
+      await sh("open -a Safari; sleep 1; true");
+      await sh(`osascript -e 'tell application "System Events" to set frontmost of process "Safari" to true' || true`);
       await activateApp("Safari");
       await sh(`osascript -e 'tell application "System Events" to return name of first application process whose frontmost is true'`);
       await sh(`osascript -e 'tell application "System Events" to tell process "Safari" to return {count of windows, position of window 1, size of window 1}' || true`);
