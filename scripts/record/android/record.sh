@@ -6,10 +6,13 @@ set -u
 cd "$(dirname "$0")/../../.."
 OUT=out; mkdir -p "$OUT/dumps" "$OUT/shots"
 SUM="$OUT/summary.txt"; : > "$SUM"
-log(){ echo "[$(date +%T)] $*"; }
+log(){ echo "[$(date +%T)] $*" >&2; }
 kv(){ echo "$1=$2" >> "$SUM"; log "$1=$2"; }
-adb(){ timeout 60 command adb "$@"; }
+export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+ADB_BIN=$(command -v adb); log "ANDROID_HOME=$ANDROID_HOME adb=$ADB_BIN avdmanager=$(command -v avdmanager) emulator=$(command -v emulator)"
+adb(){ timeout 60 "$ADB_BIN" "$@"; }
 
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/dumps/$1.xml" >/dev/null 2>&1; }
 shot(){ adb exec-out screencap -p > "$OUT/shots/$1.png" 2>/dev/null; }
@@ -34,6 +37,7 @@ cdp(){ node scripts/record/android/cdp.mjs eval "$1" 2>>"$OUT/cdp.log"; }
 # ---------- emulator ----------
 log "creating AVD"
 echo no | avdmanager create avd -n emu -k "system-images;android-34;google_apis_playstore;x86_64" -d pixel_6 --force >"$OUT/avdmanager.log" 2>&1
+cat "$OUT/avdmanager.log" >&2; avdmanager list avd >&2; emulator -list-avds >&2; ls -la "$ANDROID_AVD_HOME" >&2
 CFG="$HOME/.android/avd/emu.avd/config.ini"
 { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=8192M"; echo "hw.cpu.ncore=4"; echo "hw.keyboard=no"; } >> "$CFG"
 python3 -m http.server 8000 --bind 127.0.0.1 >"$OUT/http.log" 2>&1 &
@@ -49,6 +53,7 @@ for i in $(seq 1 90); do
   sleep 5
 done
 kv boot_completed "${B:-timeout}"
+if [ "${B:-}" != 1 ]; then tail -n 80 "$OUT/emulator.log" >&2; exit 1; fi
 sleep 5
 adb shell wm dismiss-keyguard >/dev/null 2>&1
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
@@ -164,7 +169,7 @@ for attempt in 1 2; do
   if [ -z "${KB_L:-}" ]; then read -r W H <<<"$(adb shell wm size | sed 's/.*: //;s/x/ /' | tr -d '\r')"; KB_L=0; KB_R=$W; KB_T=$((H*55/100)); KB_B=$H; fi
   kv "kb_bounds_$attempt" "$KB_L,$KB_T,$KB_R,$KB_B"
   V=$(experiment tap); kv "exp_tap_value_$attempt" "$V"
-  if echo "$V" | grep -q '[ぁ-んァ-ヶ一-龠]'; then METHOD=tap; break; fi
+  if echo "$V" | python3 -c "import sys,re; sys.exit(0 if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', sys.stdin.read()) else 1)"; then METHOD=tap; break; fi
   if [ "$attempt" = 1 ]; then
     log "tap experiment no kana; trying language switch (globe key)"
     cdp 'document.getElementById("keyboard").focus()' >/dev/null; sleep 1
@@ -178,7 +183,7 @@ for attempt in 1 2; do
 done
 if [ -z "$METHOD" ]; then
   V=$(experiment key); kv exp_key_value "$V"
-  if echo "$V" | grep -q '[ぁ-んァ-ヶ一-龠]'; then METHOD=keyevent; fi
+  if echo "$V" | python3 -c "import sys,re; sys.exit(0 if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', sys.stdin.read()) else 1)"; then METHOD=keyevent; fi
 fi
 kv method "${METHOD:-none}"
 # candidate visible? (dump from last experiment)
