@@ -93,3 +93,8 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   `do JavaScript` (AllowJavaScriptFromAppleEvents enabled), WebDriver
   only for navigation/fields/Start, 20 s timeouts, no Safari
   screenshots.
+- Run 7: Chrome reproduced again (ctrl-space-cycle recipe). Safari
+  WebDriver navigate itself timed out (20 s). Run 8: Safari driven
+  entirely by AppleScript (`open -a Safari <localhost url>` +
+  `do JavaScript` for fields/Start/focus/read/Stop), strategies
+  tis-kana then Ctrl+Space cycle.

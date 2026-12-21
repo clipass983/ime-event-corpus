@@ -707,7 +707,10 @@ for (const methodName of attemptMethods) {
 }
 await log(`Chrome done=${chromeDone}`);
 
-// --- Safari attempt via safaridriver WebDriver (http, not file://) ---
+// --- Safari attempt via AppleScript (do JavaScript) ---
+// safaridriver WebDriver wedged on navigate/JS in runs 5-7, so drive
+// Safari with `open -a Safari <url>` + AppleScript do JavaScript for
+// fields/Start/focus/read/Stop; keystrokes remain OS-level.
 try {
   const safariVersion = (await run("defaults",
     ["read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"])).stdout.trim();
@@ -719,95 +722,63 @@ try {
     { cwd: ROOT, detached: true, stdio: "ignore" });
   server.unref();
   await sleep(1000);
-  await sh("sudo safaridriver --enable || true");
   await sh("defaults write com.apple.Safari AllowJavaScriptFromAppleEvents -bool true || true");
   await sh('defaults write "$HOME/Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari" AllowJavaScriptFromAppleEvents -bool true || true');
-  const driver = spawn("safaridriver", ["-p", "4445"], { detached: true, stdio: "ignore" });
-  driver.unref();
-  let sessionId = null;
-  for (let i = 0; i < 20 && !sessionId; i++) {
+  await sh("open -a Safari http://127.0.0.1:8765/capture/index.html; sleep 3; true");
+  const safariJs = async (js) => {
+    const r = await run("osascript", ["-e",
+      `tell application "Safari" to do JavaScript ${JSON.stringify(js)} in current tab of window 1`],
+      { timeout: 20000 });
+    await log(`safari AppleScript JS: code=${r.code} out=${r.stdout.trim().slice(0, 200)} err=${r.stderr.trim().slice(0, 300)}`);
+    return r.code === 0 ? r.stdout.trim() : null;
+  };
+  for (let i = 0; i < 15; i++) {
+    const ready = await safariJs(
+      "document.readyState + ' ' + location.href + ' box=' + !!document.getElementById('box')");
+    if (ready && ready.includes("box=true")) break;
     await sleep(1000);
-    try {
-      const r = await fetch("http://127.0.0.1:4445/session", {
-        method: "POST", headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(30000),
-        body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
-      });
-      const body = await r.json();
-      sessionId = body.value?.sessionId;
-      await log(`safaridriver session attempt: ${JSON.stringify(body).slice(0, 400)}`);
-    } catch (e) { await log(`safaridriver not up: ${e.message}`); }
   }
-  if (!sessionId) throw new Error("safaridriver session could not be created");
-  const wd = async (methodName, p, body) => {
-    const r = await fetch(`http://127.0.0.1:4445/session/${sessionId}${p}`, {
-      method: methodName, headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(20000),
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await r.json().catch(() => ({}));
-    if (json.value?.error) throw new Error(`webdriver ${p}: ${JSON.stringify(json.value).slice(0, 500)}`);
-    return json.value;
-  };
-  const execJs = (script) => wd("POST", "/execute/sync", { script, args: [] });
-  const shotSafari = async (name) => {
-    try {
-      const b64 = await wd("GET", "/screenshot");
-      await writeFile(path.join(OUT, name), Buffer.from(b64, "base64"));
-    } catch (e) { await log(`safari screenshot ${name} failed: ${e.message}`); }
-  };
   const methodName = attemptMethods[0];
   const method = methods[methodName];
-  for (const strategy of [tisKana]) {
+  const ctrlSpaceCycle = {
+    name: "ctrl-space-cycle", toggle: false,
+    async apply() {
+      await methods.osascript.type(["ctrl-space"]);
+      await sleep(800);
+      await log(`safari after ctrl-space #1 current=${await currentSourceId()}`);
+      await methods.osascript.type(["ctrl-space"]);
+      await sleep(800);
+      await log(`safari after ctrl-space #2 current=${await currentSourceId()}`);
+    },
+  };
+  for (const strategy of [tisKana, ctrlSpaceCycle]) {
     const tag = `safari-${methodName}-${strategy.name}`;
     const attempt = { method: methodName, strategy: strategy.name };
     summary.safariAttempts.push(attempt);
     try {
       await log(`=== attempt ${tag} ===`);
-      await wd("POST", "/url", { url: "http://127.0.0.1:8765/capture/index.html" });
-      for (let i = 0; i < 15; i++) {
-        await sleep(1000);
-        const ready = await execJs(
-          "return document.readyState + ' ' + location.href + ' box=' + !!document.getElementById('box');")
-          .catch((e) => `err ${e.message}`);
-        await log(`safari page: ${ready}`);
-        if (String(ready).includes("box=true")) break;
-      }
-      await execJs("return " + setFieldsScript({
+      await safariJs("location.href = 'http://127.0.0.1:8765/capture/index.html'; 'nav'");
+      await sleep(2500);
+      await safariJs(setFieldsScript({
         os: `macOS ${macVersion} (GitHub Actions VM)`,
         browser: `Safari ${safariVersion.split(".")[0]}`,
         keyboard: `virtual (${method.label})`,
       }));
-      await execJs("document.getElementById('start').click(); return document.getElementById('status').textContent;");
+      await safariJs("document.getElementById('start').click(); document.getElementById('status').textContent");
       await sleep(400);
-      await execJs("document.getElementById('box').focus(); return document.activeElement.id;");
-      await sh("open -a Safari; sleep 1; true");
+      await safariJs("document.getElementById('box').focus(); document.activeElement.id");
       await sh(`osascript -e 'tell application "System Events" to set frontmost of process "Safari" to true' || true`);
       await activateApp("Safari");
       await sh(`osascript -e 'tell application "System Events" to return name of first application process whose frontmost is true'`);
-      await sh(`osascript -e 'tell application "System Events" to tell process "Safari" to return {count of windows, position of window 1, size of window 1}' || true`);
-      const safariJs = async (js) => {
-        const r = await run("osascript", ["-e",
-          `tell application "Safari" to do JavaScript ${JSON.stringify(js)} in current tab of window 1`],
-          { timeout: 20000 });
-        await log(`safari AppleScript JS: code=${r.code} out=${r.stdout.trim().slice(0, 300)} err=${r.stderr.trim().slice(0, 300)}`);
-        return r.code === 0 ? r.stdout.trim() : null;
-      };
       const readBox = async () => {
         const v = await safariJs("document.getElementById('box').value");
-        if (v !== null) return v;
-        try { return await execJs("return document.getElementById('box').value;"); }
-        catch (e) { await log(`safari readBox failed: ${e.message}`); return "日本"; }
+        return v === null ? "日本" : v;
       };
       await typeTask(method, readBox, strategy, null,
         () => activateApp("Safari"));
       await safariJs("document.getElementById('stop').click(); 'stopped'");
       await sleep(500);
-      let out = await safariJs("document.getElementById('out').textContent");
-      if (!out) {
-        out = await execJs("return document.getElementById('out').textContent;")
-          .catch((e) => { log(`safari read out failed: ${e.message}`); return ""; });
-      }
+      const out = await safariJs("document.getElementById('out').textContent");
       await writeFile(path.join(OUT, `${tag}-raw.json`), out || "(empty)");
       const trace = out && await finishTrace(
         out, `Safari ${safariVersion.split(".")[0]}`, macVersion, method.label);
@@ -816,12 +787,10 @@ try {
     } catch (e) {
       attempt.result = `error: ${e.message}`;
       await log(`attempt ${tag} failed: ${e.message}`);
-      await shotSafari(`${tag}-failed.png`);
-      await execJs("if(!document.getElementById('stop').disabled) document.getElementById('stop').click(); return true;")
+      await safariJs("if(!document.getElementById('stop').disabled) document.getElementById('stop').click(); 'stopped'")
         .catch(() => {});
     }
   }
-  await wd("DELETE", "").catch(() => {});
 } catch (e) {
   summary.safariAttempts.push({ result: `setup error: ${e.message}` });
   await log(`Safari setup failed: ${e.message}`);
