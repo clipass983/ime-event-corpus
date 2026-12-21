@@ -1,0 +1,93 @@
+name: record-macos
+
+# Record a real macOS Kotoeri IME trace on a GitHub Actions macOS VM.
+# Keystrokes are OS-level (AppleScript / cliclick / CGEventPost) so the
+# trace passes through the real Japanese input method. Results (traces,
+# logs, screenshots, diagnostics) are force-pushed to the orphan branch
+# record-output-macos under out/, success or failure, because artifacts
+# cannot be downloaded without authentication.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-macos]
+    paths:
+      - .github/workflows/record-macos.yml
+      - scripts/record/macos/**
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-macos
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Diagnostics
+        run: |
+          mkdir -p out
+          {
+            echo "== sw_vers =="; sw_vers
+            echo "== uname =="; uname -a
+            echo "== csrutil =="; csrutil status || true
+            echo "== whoami/id =="; whoami; id
+            echo "== Chrome =="; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
+            echo "== Safari =="; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true
+            echo "== node/python =="; node --version; python3 --version; which python3 cliclick || true
+            echo "== HIToolbox =="; defaults read com.apple.HIToolbox || true
+            echo "== input sources (TIS) =="; python3 scripts/record/macos/tis.py list || true
+            echo "== current source =="; python3 scripts/record/macos/tis.py current || true
+            echo "== AX trusted (python) =="; python3 scripts/record/macos/cgevent.py --check || true
+            echo "== UI elements enabled =="; osascript -e 'tell application "System Events" to return UI elements enabled' || true
+          } 2>&1 | tee out/diagnostics.txt
+
+      - name: Install cliclick
+        run: |
+          brew install cliclick 2>&1 | tail -5 || true
+          which cliclick && cliclick -V || true
+
+      - name: Record traces (Chrome, then Safari)
+        continue-on-error: true
+        run: node scripts/record/macos/record.mjs 2>&1 | tee out/record-stdout.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Validate any recorded trace
+        if: always()
+        run: |
+          ls -la out/ || true
+          for f in out/vm-*.json; do
+            [ -e "$f" ] || continue
+            echo "== $f =="
+            mkdir -p traces/vm && cp "$f" traces/vm/
+          done
+          npm run validate 2>&1 | tee out/validate.log || true
+          npm test 2>&1 | tee out/test.log || true
+          rm -f traces/vm/vm-*.json
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: record-macos-output
+          path: out/
+
+      - name: Push results to record-output-macos branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b record-output-macos
+          git config user.name clipasu
+          git config user.email donguri5656.san3@gmail.com
+          git add -A
+          git commit -q -m "record-macos output ${{ github.run_id }} (${{ github.sha }})"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:record-output-macos
