@@ -36,5 +36,16 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
 
 ## Status
 
-- 2026-12-21: first implementation pushed to `record-macos`; awaiting
-  first Actions run results.
+- Run 1 (2026-12-21, macOS 26.7.3, Chrome 159, Safari 27.2): all four
+  OS-level typing methods work with no TCC grant (probe x/y/z/q), but
+  `TISSelectInputSource` from a CLI process did not switch Chrome's
+  input source (typed `nihonn` in ASCII), the HIToolbox entry used the
+  wrong bundle/mode, and Safari WebDriver did not load the `file://`
+  capture page. No trace saved.
+- Run 2 changes: correct HIToolbox entry
+  (`com.apple.inputmethod.Kotoeri.RomajiTyping` +
+  `com.apple.inputmethod.Japanese`), probe switch strategies on a plain
+  input (TIS, AppleSelectedInputSources, かな key, Ctrl+Space with
+  symbolic hotkeys enabled, fn key, `macism`, a self-activating GUI app
+  calling TISSelect, menu-bar click), use whichever yields kana, and
+  serve the capture page over localhost http for Safari.

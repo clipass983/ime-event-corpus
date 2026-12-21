@@ -128,17 +128,37 @@ def main():
             print(json.dumps(result, ensure_ascii=False))
             return 2
         src, desc = candidates[0]
-        result["chosen"] = desc
+        result = {"candidateIds": [d["id"] for _, d in candidates],
+                  "chosenId": desc["id"], "chosenEnabled": desc["enabled"]}
         result["enableStatus"] = Carbon.TISEnableInputSource(src)
         result["selectStatus"] = Carbon.TISSelectInputSource(src)
         cur = Carbon.TISCopyCurrentKeyboardInputSource()
-        result["currentAfter"] = describe(cur) if cur else None
+        result["currentAfterId"] = describe(cur)["id"] if cur else None
         if cur:
             CF.CFRelease(cur)
         print(json.dumps(result, ensure_ascii=False))
         if arr:
             CF.CFRelease(arr)
         return 0 if result["selectStatus"] == 0 else 3
+    elif cmd == "select" and len(sys.argv) > 2:
+        target = sys.argv[2]
+        sources, arr = all_sources()
+        result = {"target": target, "found": False}
+        for src, desc in sources:
+            if desc["id"] == target:
+                result["found"] = True
+                result["enabledBefore"] = desc["enabled"]
+                result["enableStatus"] = Carbon.TISEnableInputSource(src)
+                result["selectStatus"] = Carbon.TISSelectInputSource(src)
+                break
+        cur = Carbon.TISCopyCurrentKeyboardInputSource()
+        result["currentAfterId"] = describe(cur)["id"] if cur else None
+        if cur:
+            CF.CFRelease(cur)
+        print(json.dumps(result, ensure_ascii=False))
+        if arr:
+            CF.CFRelease(arr)
+        return 0 if result.get("selectStatus") == 0 else 3
     else:
         print(f"unknown command {cmd}", file=sys.stderr)
         return 64
