@@ -32,3 +32,21 @@ into Gboard; CDP is used only for field setup, Start/Stop, and reading
 
 - 2026-12-21: pipeline created; first runs in progress (see
   `record-output-android` branch `out/summary.txt` for the latest attempt).
+
+- 2026-12-21: **working.** Run 50805595746 produced
+  `traces/emulator/emulator-chrome-113-android-14-gboard-ja-confirm-then-submit.json`
+  (73 events, compositionstart/update/end, final value `日本\n`).
+  Environment: Android 14 google_apis_playstore x86_64 emulator (pixel_6
+  profile), Chrome 113.0.5672.136, Gboard 12.4 Japanese QWERTY.
+  Input was adb taps on the on-screen Gboard keys (n/i/h/o/n, 変換, Enter,
+  Enter); CDP only set fields, clicked Start/Stop and read `#out`/values.
+  Candidate-bar nodes do not appear in uiautomator dumps, so the task is
+  `ja-confirm-then-submit`, not `ja-tap-candidate`.
+- Key lessons: CDP socket only answers while Chrome is foreground; a real
+  tap on the field is needed to raise the keyboard reliably; Japanese
+  QWERTY row 1 has 10 keys (a–l, ー) so `h` is at x=0.55 of screen width;
+  the 変換 key is at x=0.45; removing English in Gboard language settings
+  makes Japanese the default; Chrome occasionally backgrounds mid-run, so
+  the script checks foreground and relaunches. Runs are still somewhat
+  flaky (emulator/Chrome instability) — a failed run publishes full logs,
+  dumps and screenshots to `record-output-android` for diagnosis.
