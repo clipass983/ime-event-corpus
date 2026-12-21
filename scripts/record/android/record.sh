@@ -31,7 +31,22 @@ tap_desc(){
   local xy; xy=$(python3 scripts/record/android/ui.py "$OUT/dumps/$1.xml" find "$2" --desc --contains 2>/dev/null) || return 1
   log "tap_desc '$2' at $xy"; adb shell input tap $xy; sleep 2
 }
-cdp(){ node scripts/record/android/cdp.mjs eval "$1" 2>>"$OUT/cdp.log"; }
+cdp(){
+  local out
+  out=$(node scripts/record/android/cdp.mjs eval "$1" 2>>"$OUT/cdp.log") && { echo "$out"; return; }
+  adb forward tcp:9222 localabstract:chrome_devtools_remote >/dev/null 2>&1; sleep 2
+  node scripts/record/android/cdp.mjs eval "$1" 2>>"$OUT/cdp.log"
+}
+chrome_foreground(){ # dump name
+  grep -q 'pkg="com.android.chrome"' "$OUT/dumps/$1.xml" 2>/dev/null || grep -q "pkg=com.android.chrome" "$OUT/dumps/$1.xml" 2>/dev/null || grep -q "com.android.chrome" "$OUT/dumps/$1.xml" 2>/dev/null
+}
+relaunch_chrome(){
+  log "relaunching Chrome to foreground"
+  adb shell am start -a android.intent.action.VIEW -d 'http://127.0.0.1:8000/capture/' com.android.chrome >/dev/null 2>&1
+  sleep 5; snap relaunch
+  adb forward tcp:9222 localabstract:chrome_devtools_remote >/dev/null 2>&1
+  kv relaunch_title "$(cdp 'document.title')"
+}
 field_val(){ cdp 'document.getElementById("keyboard").value'; }
 box_val(){ cdp 'document.getElementById("box").value'; }
 has_kana(){ python3 -c "import sys,re; sys.exit(0 if re.search(r'[぀-ヿ一-鿿]', sys.stdin.read()) else 1)"; }
@@ -40,7 +55,7 @@ has_kana(){ python3 -c "import sys,re; sys.exit(0 if re.search(r'[぀-ヿ一-鿿
 log "creating AVD"
 echo no | avdmanager create avd -n emu -k "system-images;android-34;google_apis_playstore;x86_64" -d pixel_6 --force >"$OUT/avdmanager.log" 2>&1
 CFG="$ANDROID_AVD_HOME/emu.avd/config.ini"
-{ echo "hw.ramSize=4096"; echo "disk.dataPartition.size=8192M"; echo "hw.cpu.ncore=4"; echo "hw.keyboard=no"; } >> "$CFG"
+{ echo "hw.ramSize=6144"; echo "disk.dataPartition.size=8192M"; echo "hw.cpu.ncore=4"; echo "hw.keyboard=no"; } >> "$CFG"
 python3 -m http.server 8000 --bind 127.0.0.1 >"$OUT/http.log" 2>&1 &
 mkdir -p "$HOME/.android"
 [ -f "$HOME/.android/adbkey" ] || "$ADB_BIN" keygen "$HOME/.android/adbkey" >/dev/null 2>&1
@@ -49,7 +64,7 @@ B=""
 for attempt in 1 2; do
   log "booting emulator (attempt $attempt)"
   nohup emulator -avd emu -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -accel on -memory 4096 -cores 4 -no-snapshot -wipe-data -no-metrics >"$OUT/emulator.log" 2>&1 &
+    -accel on -memory 6144 -cores 4 -no-snapshot -wipe-data -no-metrics >"$OUT/emulator.log" 2>&1 &
   EMU_PID=$!
   adb wait-for-device
   for i in $(seq 1 90); do
@@ -198,6 +213,13 @@ experiment(){ # tap|key
   cdp 'document.getElementById("keyboard").value=""' >/dev/null
   sleep 1
   snap "kb-focus-$1"
+  if ! chrome_foreground "kb-focus-$1"; then
+    relaunch_chrome
+    cdp '(()=>{const e=document.getElementById("keyboard");e.value="on-screen";e.scrollIntoView({block:"center"});e.focus()})()' >/dev/null; sleep 3
+    tap_field || true
+    cdp 'document.getElementById("keyboard").value=""' >/dev/null; sleep 1
+    snap "kb-focus-$1"
+  fi
   if keyboard_up "kb-focus-$1"; then log "keyboard up"; else log "keyboard NOT up; tapping field again"; tap_field || true; snap "kb-focus-$1"; fi
   for t in "Got it" "OK" "Not now" "No thanks"; do tap_text "kb-focus-$1" "$t" && break; done
   sleep 2
@@ -228,7 +250,7 @@ CANDIDATE_TAP=no
 LAST_EXP=$(ls -t "$OUT"/dumps/exp-*.xml | head -1)
 if python3 scripts/record/android/ui.py "$LAST_EXP" find "日本" --contains >/dev/null 2>&1; then CANDIDATE_TAP=yes; fi
 kv candidate_tap "$CANDIDATE_TAP"
-if [ -z "$METHOD" ]; then log "FAIL: no kana from tap or keyevent"; exit 1; fi
+if [ -z "$METHOD" ]; then adb logcat -d -t 300 > "$OUT/logcat.txt" 2>&1; log "FAIL: no kana from tap or keyevent"; exit 1; fi
 if [ "$CANDIDATE_TAP" = yes ]; then TASK=ja-tap-candidate; else TASK=ja-confirm-then-submit; fi
 kv task "$TASK"
 
