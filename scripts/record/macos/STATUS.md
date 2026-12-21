@@ -67,3 +67,20 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   Center menu dump); record in whatever state first yields kana
   without re-switching; quit Chrome before Safari and force Safari
   frontmost.
+- Run 4: record step hung >11 min (TextEdit experiment is slow, ~68 s
+  in run 5; fetches had no timeout). Cancelled by pushing timeouts.
+- Run 5: **Chrome trace recorded** —
+  `traces/vm/vm-chrome-159-macos-26-7-3-kotoeri-ja-confirm-then-submit.json`
+  (43 events, macOS 26.7.3, Chrome 159, live conversion
+  にほn → 日本, Enter confirms, Enter again; `npm run validate` and
+  `npm test` pass). Working recipe: add parent + mode HIToolbox
+  entries, `TISEnableInputSource` parent+mode, `TISSelectInputSource`
+  mode, then press the かな key (key code 104) with Chrome frontmost —
+  probe then types あ. Typing methods all work without a TCC grant
+  (osascript/cliclick/CGEventPost HID+session).
+- Safari in run 5: quitting Chrome made Safari frontmost, but
+  WebDriver JS execution wedged (30 s timeout) after activation.
+  Run 6: focus via JS before activation, 60 s WebDriver timeout,
+  tolerant box reads (blind Enter/Enter fallback; trace still only
+  kept if it contains composition events and 日本), and the かな-key
+  experiment moved before the slow TextEdit one.

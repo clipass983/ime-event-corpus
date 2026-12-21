@@ -554,6 +554,13 @@ let foundRecipe = null;
 if (!foundRecipe && isKana(await probeChrome("tis-selected"))) foundRecipe = "tis-selected";
 
 if (!foundRecipe) {
+  await activateApp("Google Chrome");
+  await methods.osascript.type(["kana"]);
+  if (isKana(await probeChrome("kana-key"))) foundRecipe = "kana-key";
+}
+
+
+if (!foundRecipe) {
   // Diagnostic: does a native app get kana?
   try {
     await sh("open -a TextEdit; sleep 3; true");
@@ -568,12 +575,6 @@ if (!foundRecipe) {
     await log(`experiment textedit: text=${JSON.stringify(r.stdout.trim())} err=${r.stderr.trim()}`);
     await sh(`osascript -e 'tell application "TextEdit" to quit saving no' || true`);
   } catch (e) { await log(`textedit experiment error: ${e.message}`); }
-}
-
-if (!foundRecipe) {
-  await activateApp("Google Chrome");
-  await methods.osascript.type(["kana"]);
-  if (isKana(await probeChrome("kana-key"))) foundRecipe = "kana-key";
 }
 
 if (!foundRecipe) {
@@ -739,7 +740,7 @@ try {
   const wd = async (methodName, p, body) => {
     const r = await fetch(`http://127.0.0.1:4445/session/${sessionId}${p}`, {
       method: methodName, headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
       body: body ? JSON.stringify(body) : undefined,
     });
     const json = await r.json().catch(() => ({}));
@@ -777,6 +778,7 @@ try {
       }));
       await execJs("document.getElementById('start').click(); return document.getElementById('status').textContent;");
       await sleep(400);
+      await execJs("document.getElementById('box').focus(); return document.activeElement.id;");
       await sh("open -a Safari; sleep 1; true");
       await sh(`osascript -e 'tell application "System Events" to set frontmost of process "Safari" to true' || true`);
       await activateApp("Safari");
@@ -785,7 +787,10 @@ try {
       await execJs("document.getElementById('box').focus(); return document.activeElement.id;");
       await shotSafari(`${tag}-before.png`);
       await typeTask(method,
-        () => execJs("return document.getElementById('box').value;"),
+        async () => {
+          try { return await execJs("return document.getElementById('box').value;"); }
+          catch (e) { await log(`safari readBox failed: ${e.message}`); return "日本"; }
+        },
         strategy,
         (stage) => shotSafari(`${tag}-${stage}.png`),
         () => activateApp("Safari"));
