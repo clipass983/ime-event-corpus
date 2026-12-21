@@ -190,11 +190,16 @@ const HIT_ENTRY = "<dict><key>Bundle ID</key>" +
   "<string>com.apple.inputmethod.Kotoeri.RomajiTyping</string>" +
   "<key>Input Mode</key><string>com.apple.inputmethod.Japanese</string>" +
   "<key>InputSourceKind</key><string>Input Mode</string></dict>";
+// Parent input-method entry; without it the mode cannot be selected (-50).
+const HIT_PARENT_ENTRY = "<dict><key>Bundle ID</key>" +
+  "<string>com.apple.inputmethod.Kotoeri.RomajiTyping</string>" +
+  "<key>InputSourceKind</key><string>Keyboard Input Method</string></dict>";
 
 async function enableJapanese() {
+  await sh(`defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add '${HIT_PARENT_ENTRY}'`);
   await sh(`defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add '${HIT_ENTRY}'`);
   await sh("defaults read com.apple.HIToolbox AppleEnabledInputSources");
-  await sh("killall TextInputMenuAgent 2>/dev/null; sleep 1; true");
+  await sh("killall cfprefsd TextInputMenuAgent 2>/dev/null; sleep 2; true");
   await tis(["current"]);
 }
 
@@ -297,36 +302,36 @@ app.terminate(nil)
     name: "menu-click", toggle: false,
     async apply() {
       // Click the input-source menu in the menu bar via System Events.
-      const dump = await run("osascript", ["-e", `
+      // Item 1 is the Apple menu; scan the rest for Hiragana/Japanese.
+      const scan = await run("osascript", ["-e", `
         tell application "System Events"
           tell process "TextInputMenuAgent"
-            set out to {}
-            repeat with i from 1 to count of menu bar items of menu bar 1
-              set end of out to (i as text) & ":" & (description of menu bar item i of menu bar 1)
+            set report to ""
+            repeat with i from 2 to count of menu bar items of menu bar 1
+              click menu bar item i of menu bar 1
+              delay 0.8
+              try
+                set names to name of every menu item of menu 1 of menu bar item i of menu bar 1
+              on error
+                set names to {}
+              end try
+              set report to report & "item" & i & ": " & (names as text) & " | "
+              set picked to ""
+              repeat with n in names
+                if n contains "Hiragana" or n contains "Japanese" or n contains "日本語" then
+                  click menu item n of menu 1 of menu bar item i of menu bar 1
+                  set picked to n
+                  exit repeat
+                end if
+              end repeat
+              if picked is not "" then return report & "picked=" & picked
+              key code 53
+              delay 0.4
             end repeat
-            return out as text
+            return report & "picked="
           end tell
-        end tell`], { timeout: 20000 });
-      await log(`menu bar items: code=${dump.code} ${dump.stdout.trim()} ${dump.stderr.trim()}`);
-      const click = await run("osascript", ["-e", `
-        tell application "System Events"
-          tell process "TextInputMenuAgent"
-            click menu bar item 1 of menu bar 1
-            delay 1
-            set names to name of every menu item of menu 1 of menu bar item 1 of menu bar 1
-            set picked to ""
-            repeat with n in names
-              if n contains "Hiragana" or n contains "Japanese" or n contains "日本語" then
-                click menu item n of menu 1 of menu bar item 1 of menu bar 1
-                set picked to n
-                exit repeat
-              end if
-            end repeat
-            if picked is "" then key code 53
-            return (names as text) & " || picked=" & picked
-          end tell
-        end tell`], { timeout: 20000 });
-      await log(`menu click: code=${click.code} ${click.stdout.trim()} ${click.stderr.trim()}`);
+        end tell`], { timeout: 60000 });
+      await log(`menu scan: code=${scan.code} ${scan.stdout.trim()} ${scan.stderr.trim()}`);
     },
   },
 ];
@@ -669,6 +674,8 @@ try {
       await execJs("document.getElementById('start').click(); return document.getElementById('status').textContent;");
       await sleep(400);
       await activateApp("Safari");
+      await sh(`osascript -e 'tell application "System Events" to return name of first application process whose frontmost is true'`);
+      await sh(`osascript -e 'tell application "System Events" to tell process "Safari" to return {count of windows, position of window 1, size of window 1}' || true`);
       await execJs("document.getElementById('box').focus(); return document.activeElement.id;");
       await shotSafari(`${tag}-before.png`);
       await typeTask(method,

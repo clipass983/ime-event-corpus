@@ -52,7 +52,8 @@ jobs:
 
       - name: Install cliclick and macism
         run: |
-          brew install cliclick macism 2>&1 | tail -5 || true
+          brew install cliclick 2>&1 | tail -3 || true
+          brew install macism 2>&1 | tail -3 || true
           which cliclick macism || true
 
       - name: Record traces (Chrome, then Safari)

@@ -49,3 +49,13 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   symbolic hotkeys enabled, fn key, `macism`, a self-activating GUI app
   calling TISSelect, menu-bar click), use whichever yields kana, and
   serve the capture page over localhost http for Safari.
+- Run 2: all 8 switch strategies failed; `TISSelectInputSource`
+  returned -50 (paramErr) even from a self-activating GUI app, current
+  source stayed U.S. Root cause candidate: the parent input method
+  `com.apple.inputmethod.Kotoeri.RomajiTyping` was `enabled=false`
+  (only the mode entry had been added to HIToolbox). Also `brew install
+  cliclick macism` failed as a whole (no macism formula), so cliclick
+  was missing; Safari page loaded over http but keystrokes did not
+  reach it. Run 3: add parent HIToolbox entry + `TISEnableInputSource`
+  on the parent before selecting the mode, scan all menu-bar items,
+  split brew installs, add Safari frontmost/window diagnostics.

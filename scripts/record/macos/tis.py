@@ -130,6 +130,15 @@ def main():
         src, desc = candidates[0]
         result = {"candidateIds": [d["id"] for _, d in candidates],
                   "chosenId": desc["id"], "chosenEnabled": desc["enabled"]}
+        # The parent input method (e.g. ...Kotoeri.RomajiTyping) is a
+        # separate, non-selectable source; selecting a mode returns -50
+        # (paramErr) while the parent is disabled. Enable it first.
+        for psrc, pdesc in sources:
+            if pdesc["id"] == desc["bundle"]:
+                result["parentId"] = pdesc["id"]
+                result["parentEnabledBefore"] = pdesc["enabled"]
+                result["parentEnableStatus"] = Carbon.TISEnableInputSource(psrc)
+                result["parentEnabledAfter"] = describe(psrc)["enabled"]
         result["enableStatus"] = Carbon.TISEnableInputSource(src)
         result["selectStatus"] = Carbon.TISSelectInputSource(src)
         cur = Carbon.TISCopyCurrentKeyboardInputSource()
