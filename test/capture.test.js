@@ -22,7 +22,8 @@ function capture(nav = {}) {
   if (!nav.userAgent) for (const id of ["os", "browser", "ime"]) ui[id].value = "synthetic";
   ui.opened = [];
   runInNewContext(html.split("<script>")[1].split("</script>")[0], {
-    document: { getElementById: id => ui[id], querySelectorAll: () => fields },
+    document: { getElementById: id => ui[id],
+      querySelectorAll: (sel) => sel === "input, select" ? fields : [] },
     crypto: webcrypto, performance: { now: () => 1 }, navigator: { userAgent: "private", ...nav },
     open: (url) => { ui.opened.push(url); },
   });
@@ -31,10 +32,11 @@ function capture(nav = {}) {
 
 test("capture requires matching metadata and disallows focus-only exports", () => {
   const ui = capture();
-  assert.equal(ui.instructions.textContent, "Full task on a narrow screen");
-  ui.task.selectedOptions[0].textContent = "New task";
+  assert.match(ui.instructions.textContent, /한/);
+  ui.task.value = "ja-tap-candidate";
   ui.task.emit("change");
-  assert.equal(ui.instructions.textContent, "New task");
+  assert.match(ui.instructions.textContent, /日本/);
+  ui.task.value = "ko-select-then-submit";
   for (const lang of ["", "ja"]) {
     ui.language.value = lang;
     ui.start.emit("click");
@@ -103,4 +105,25 @@ test("device field suggests models and the Pages copy stays in sync", async () =
   }
   const pages = await readFile(new URL("../docs/index.html", import.meta.url), "utf8");
   assert.equal(pages, html);
+});
+
+test("capture page is fully translated into en, ja, ko and zh", () => {
+  const dict = eval("(" + html.split("const I18N = ")[1].split("\n};")[0] + "\n})");
+  assert.deepEqual(Object.keys(dict).sort(), ["en", "ja", "ko", "zh"]);
+  const enKeys = Object.keys(dict.en).sort();
+  const enTasks = Object.keys(dict.en.tasks).sort();
+  assert.equal(enTasks.length, 9);
+  for (const lang of ["ja", "ko", "zh"]) {
+    assert.deepEqual(Object.keys(dict[lang]).sort(), enKeys, lang);
+    assert.deepEqual(Object.keys(dict[lang].tasks).sort(), enTasks, lang);
+    for (const key of enKeys) {
+      if (key !== "tasks") assert.ok(dict[lang][key].length > 0, `${lang}.${key}`);
+    }
+  }
+  for (const [, key] of html.matchAll(/data-i18n="(\w+)"/g)) {
+    assert.ok(key in dict.en, `missing translation for ${key}`);
+  }
+  for (const lang of ["en", "ja", "ko", "zh"]) {
+    assert.match(html, new RegExp(`data-lang="${lang}"`));
+  }
 });

@@ -17,17 +17,33 @@
   pre { overflow: auto; max-height: 320px; padding: 12px; background: rgba(127,127,127,.15); font-size: .8rem; }
   .task { border: 1px solid rgba(127,127,127,.4); border-radius: 8px; padding: 12px 16px; }
   .muted { opacity: .75; font-size: .9rem; }
+  .hint { opacity: .75; font-size: .8rem; margin: 4px 0 0; }
+  .steps { border: 1px solid rgba(127,127,127,.4); border-radius: 8px; padding: 4px 16px; margin: 16px 0; }
+  .steps ol { margin: 8px 0; padding-left: 1.4em; }
+  .lang-switch { text-align: right; }
+  .lang-switch button { padding: 4px 10px; font-size: .85rem; margin: 0 0 0 4px; }
+  .lang-switch button[aria-pressed="true"] { font-weight: bold; text-decoration: underline; }
 </style>
 </head>
 <body>
-<h1>IME Event Corpus — capture</h1>
-<p>Record what your real IME actually sends. Nothing is uploaded by this page: the trace is
-generated here, and only sent if you submit it on GitHub or share the JSON yourself. Type only the fixed task text,
-never personal information. Review keys, intermediate candidates, timing and
-device details before sharing. Your keyboard may use its own cloud services.</p>
+<div class="lang-switch" role="group" aria-label="Language">
+  <button type="button" data-lang="en">English</button><button type="button" data-lang="ja">日本語</button><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="zh">中文</button>
+</div>
+<h1 data-i18n="title">IME Event Corpus — capture</h1>
+<p data-i18n="intro"></p>
+<div class="steps">
+  <p><strong data-i18n="stepsTitle"></strong></p>
+  <ol>
+    <li data-i18n="step1"></li>
+    <li data-i18n="step2"></li>
+    <li data-i18n="step3"></li>
+    <li data-i18n="step4"></li>
+  </ol>
+  <p class="hint" data-i18n="privacy"></p>
+</div>
 
 <div class="task">
-  <label for="task">Task</label>
+  <label for="task" data-i18n="taskLabel">Task</label>
   <select id="task">
     <option value="ja-confirm-then-submit">Japanese: type にほん, convert, confirm with Enter, then press Enter again</option>
     <option value="ja-candidate-select">Japanese: type かんじ, select 漢字 with Space/number, then Enter</option>
@@ -40,17 +56,16 @@ device details before sharing. Your keyboard may use its own cloud services.</p>
     <option value="ja-backspace-composition">Compose あ then press Backspace during composition</option>
   </select>
   <p id="instructions"></p>
-  <p class="muted">Press Start, click the box, do the task, then press Stop.</p>
+  <p class="muted" data-i18n="taskHint"></p>
 </div>
 
-<p class="muted">Environment fields are auto-filled from your browser. Just check
-them, and fix the IME/keyboard only if you use a different one.</p>
+<p class="muted" data-i18n="envNote"></p>
 <div class="row">
-  <div><label for="language">Language</label><input id="language" type="text" placeholder="ja / ko / zh-Hans / zh-Hant"></div>
-  <div><label for="os">OS</label><input id="os" type="text" placeholder="macOS 15 / Windows 11 / iOS 19 / Android 16"></div>
-  <div><label for="browser">Browser</label><input id="browser" type="text" placeholder="Safari 19 / Chrome 140 / Firefox 140"></div>
-  <div><label for="ime">IME / keyboard</label><input id="ime" type="text" placeholder="macOS Japanese / MS-IME / Gboard / iOS flick"></div>
-  <div><label for="device">Device (optional)</label><input id="device" type="text" list="device-list" autocomplete="off" placeholder="Start typing: iPhone 16 / Pixel 9 / MacBook Air M3">
+  <div><label for="language" data-i18n="languageLabel">Language</label><input id="language" type="text" placeholder="ja / ko / zh-Hans / zh-Hant"><p class="hint" data-i18n="languageHint"></p></div>
+  <div><label for="os" data-i18n="osLabel">OS</label><input id="os" type="text" placeholder="macOS 15 / Windows 11 / iOS 19 / Android 16"><p class="hint" data-i18n="osHint"></p></div>
+  <div><label for="browser" data-i18n="browserLabel">Browser</label><input id="browser" type="text" placeholder="Safari 19 / Chrome 140 / Firefox 140"><p class="hint" data-i18n="browserHint"></p></div>
+  <div><label for="ime" data-i18n="imeLabel">IME / keyboard</label><input id="ime" type="text" placeholder="macOS Japanese / MS-IME / Gboard / iOS flick"><p class="hint" data-i18n="imeHint"></p></div>
+  <div><label for="device" data-i18n="deviceLabel">Device (optional)</label><input id="device" type="text" list="device-list" autocomplete="off" placeholder="iPhone 16 / Pixel 9 / MacBook Air M3"><p class="hint" data-i18n="deviceHint"></p>
   <datalist id="device-list">
     <option value="iPhone SE (1st generation)"></option>
     <option value="iPhone SE (2nd generation)"></option>
@@ -334,10 +349,10 @@ them, and fix the IME/keyboard only if you use a different one.</p>
     <option value="VAIO"></option>
     <option value="Mouse Computer PC"></option>
   </datalist></div>
-  <div><label for="keyboard">Keyboard (optional)</label><input id="keyboard" type="text" placeholder="built-in / external / on-screen"></div>
+  <div><label for="keyboard" data-i18n="keyboardLabel">Keyboard (optional)</label><input id="keyboard" type="text" placeholder="built-in / external / on-screen"><p class="hint" data-i18n="keyboardHint"></p></div>
 </div>
 
-<label for="box">Type here</label>
+<label for="box" data-i18n="typeHere">Type here</label>
 <textarea id="box" disabled autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 
 <div>
@@ -348,10 +363,227 @@ them, and fix the IME/keyboard only if you use a different one.</p>
   <button id="submit" type="button" disabled>Submit via GitHub</button>
 </div>
 
-<p id="status" class="muted">Not recording.</p>
+<p id="status" class="muted"></p>
 <pre id="out" aria-label="Recorded trace"></pre>
 
 <script>
+
+// ---- UI language: English / Japanese / Korean / Chinese ----
+const I18N = {
+en: {
+  title: "IME Event Corpus — capture",
+  intro: "Record what your real IME actually sends to the browser. Different OS, browser and keyboard combinations send different event sequences, and that difference is what breaks chat and form submission. Your recording becomes test data other developers can replay.",
+  stepsTitle: "What to do (about 1 minute)",
+  step1: "Check the environment fields below. They are filled in automatically — you only pick your device model from the suggestions, and fix the IME field if you use a different one.",
+  step2: "Choose a task. It is a short fixed text to type with your IME, nothing personal.",
+  step3: "Press Start, type the task text in the box exactly as instructed, then press Stop.",
+  step4: "Review the JSON, then press “Submit via GitHub”. GitHub opens with the file already filled in; propose it and create the pull request. No download needed.",
+  privacy: "Nothing is uploaded by this page. The trace contains only the task text, key events, timing and the environment fields above. Check it before submitting, and never type personal information.",
+  taskLabel: "Task — what you will type",
+  taskHint: "Press Start, click the box, do the task once, then press Stop.",
+  envNote: "Environment fields are auto-filled from your browser. Just check them.",
+  languageLabel: "Language", languageHint: "The language you will type in: ja, ko or zh.",
+  osLabel: "OS", osHint: "The operating system (software), e.g. iOS 19, Windows 11, macOS 15, Android 16.",
+  browserLabel: "Browser", browserHint: "The browser and version you are recording in.",
+  imeLabel: "IME / keyboard app", imeHint: "The input method you actually use, e.g. Microsoft IME, Google Japanese Input, Gboard, iOS keyboard. The browser cannot detect this, so fix it if the default is wrong.",
+  deviceLabel: "Device (optional)", deviceHint: "The hardware model name, e.g. iPhone 16, Pixel 9, MacBook Air M3. This is different from the OS. Start typing and pick from the suggestions.",
+  keyboardLabel: "Keyboard (optional)", keyboardHint: "built-in, external, or on-screen.",
+  typeHere: "Type here (enabled while recording)",
+  start: "Start recording", stop: "Stop", download: "Download JSON", copy: "Copy JSON", submit: "Submit via GitHub",
+  notRecording: "Not recording.",
+  recording: "Recording… Complete the task, then press Stop.",
+  eventsRecorded: "{n} events recorded. Review the JSON below, then submit.",
+  enterMeta: "Enter language (ja, ko or zh for matching tasks), OS, browser and IME.",
+  copied: "Copied. Paste it into a new file under traces/, or use Submit via GitHub.",
+  clipboardUnavailable: "Clipboard unavailable. Download JSON or select the preview to copy.",
+  submitOpened: "GitHub opened with the trace filled in. Review it, then choose “Propose new file” and create the pull request.",
+  submitCopied: "Trace is long, so it was copied instead. Paste it into the GitHub editor that just opened.",
+  submitLongNoClipboard: "Trace is long and clipboard is unavailable. Use Download JSON and upload the file on GitHub.",
+  tasks: {
+    "ja-confirm-then-submit": "Japanese: type にほん, convert to 日本, confirm with Enter, then press Enter again",
+    "ja-candidate-select": "Japanese: type かんじ, select 漢字 with Space/number, then Enter",
+    "ko-select-then-submit": "Korean: compose 한, press Space, then press Enter",
+    "zh-candidate-select": "Chinese: type nihao, pick 你好 from candidates, then Enter",
+    "zh-tap-candidate": "Chinese: type nihao, tap 你好, then Return",
+    "ja-tap-candidate": "Japanese: type にほん, tap 日本, then Return",
+    "ko-return": "Korean: compose 한, press Return once",
+    "ja-cancel-composition": "Cancel: compose あ, then press Escape",
+    "ja-backspace-composition": "Compose あ then press Backspace during composition",
+  },
+},
+ja: {
+  title: "IME Event Corpus — 記録ページ",
+  intro: "あなたの実機のIMEがブラウザに実際に送っているイベントを記録します。OS・ブラウザ・キーボードの組み合わせでイベントの順序が変わり、それがチャットの誤送信などの原因になります。記録したデータは、他の開発者がテストで再生できる実データになります。",
+  stepsTitle: "やること（約1分）",
+  step1: "下の環境欄を確認してください。自動入力済みなので、デバイス（機種名）を予測候補から選ぶのと、IMEが違う場合だけ直せばOKです。",
+  step2: "課題を選びます。入力するのは短い固定の課題文だけで、個人情報は入れません。",
+  step3: "「記録開始」を押し、枠の中に課題文を指示通りに1回入力して、「停止」を押します。",
+  step4: "下に出たJSONを確認して「GitHubへ提出」を押します。ファイルが入力済みの状態でGitHubが開くので、そのまま提案してプルリクエストを作成してください。ダウンロードは不要です。",
+  privacy: "このページ自体は何も送信しません。記録に含まれるのは課題文、キーイベント、タイミング、上記の環境情報だけです。提出前に内容を確認し、個人情報は絶対に入力しないでください。",
+  taskLabel: "課題（入力する内容）",
+  taskHint: "「記録開始」を押して枠をクリックし、課題を1回やってから「停止」を押してください。",
+  envNote: "環境欄はブラウザから自動入力されています。確認だけで大丈夫です。",
+  languageLabel: "言語", languageHint: "入力する言語です。ja / ko / zh のいずれか。",
+  osLabel: "OS", osHint: "ソフト側の基本ソフトです。例: iOS 19、Windows 11、macOS 15、Android 16。",
+  browserLabel: "ブラウザ", browserHint: "記録に使っているブラウザとバージョンです。",
+  imeLabel: "IME / キーボードアプリ", imeHint: "実際に使っている入力方法です。例: Microsoft IME、Google日本語入力、Gboard、iOSキーボード。ブラウザからは判定できないので、初期値と違う場合は直してください。",
+  deviceLabel: "デバイス（任意）", deviceHint: "機種名です。例: iPhone 16、Pixel 9、MacBook Air M3。OSとは別物です。入力し始めると候補が出るので選んでください。",
+  keyboardLabel: "キーボード（任意）", keyboardHint: "内蔵（built-in）、外付け（external）、画面上（on-screen）のいずれか。",
+  typeHere: "ここに入力（記録中だけ有効）",
+  start: "記録開始", stop: "停止", download: "JSONをダウンロード", copy: "JSONをコピー", submit: "GitHubへ提出",
+  notRecording: "記録していません。",
+  recording: "記録中… 課題をやってから「停止」を押してください。",
+  eventsRecorded: "{n}件のイベントを記録しました。下のJSONを確認して提出してください。",
+  enterMeta: "言語（課題に合う ja / ko / zh）、OS、ブラウザ、IMEを入力してください。",
+  copied: "コピーしました。traces/ の新規ファイルに貼るか、「GitHubへ提出」を使ってください。",
+  clipboardUnavailable: "クリップボードが使えません。JSONをダウンロードするか、プレビューを選択してコピーしてください。",
+  submitOpened: "トレースが入力済みの状態でGitHubを開きました。内容を確認して「Propose new file」からプルリクエストを作成してください。",
+  submitCopied: "トレースが長いためコピーしました。開いたGitHubのエディタに貼り付けてください。",
+  submitLongNoClipboard: "トレースが長く、クリップボードも使えません。JSONをダウンロードしてGitHubにアップロードしてください。",
+  tasks: {
+    "ja-confirm-then-submit": "日本語：にほん と入力し「日本」に変換、Enterで確定して、もう一度Enter",
+    "ja-candidate-select": "日本語：かんじ と入力し、Space／数字で「漢字」を選び、Enter",
+    "ko-select-then-submit": "韓国語：한 を組み立て、Space、次にEnter",
+    "zh-candidate-select": "中国語：nihao と入力し、候補から「你好」を選び、Enter",
+    "zh-tap-candidate": "中国語：nihao と入力し「你好」をタップ、改行キー",
+    "ja-tap-candidate": "日本語：にほん →「日本」をタップ → 改行キー",
+    "ko-return": "韓国語：한 を入力して改行キーを1回",
+    "ja-cancel-composition": "キャンセル：あ を変換中にEscape",
+    "ja-backspace-composition": "あ を変換中にBackspace",
+  },
+},
+ko: {
+  title: "IME Event Corpus — 기록 페이지",
+  intro: "실제 기기의 IME가 브라우저에 실제로 보내는 이벤트를 기록합니다. OS·브라우저·키보드 조합마다 이벤트 순서가 달라지고, 그것이 채팅 오전송 등의 원인이 됩니다. 기록된 데이터는 다른 개발자가 테스트에서 재생할 수 있는 실데이터가 됩니다.",
+  stepsTitle: "할 일 (약 1분)",
+  step1: "아래 환경 항목을 확인하세요. 자동으로 채워져 있으니 기기 모델을 제안 목록에서 고르고, IME가 다를 때만 고치면 됩니다.",
+  step2: "과제를 고릅니다. 입력하는 것은 짧은 고정 과제 문장뿐이며 개인정보는 넣지 않습니다.",
+  step3: "“기록 시작”을 누르고, 상자에 과제 문장을 지시대로 한 번 입력한 뒤 “중지”를 누릅니다.",
+  step4: "아래 JSON을 확인하고 “GitHub로 제출”을 누릅니다. 파일이 채워진 상태로 GitHub가 열리니 그대로 제안해 풀 리퀘스트를 만드세요. 다운로드는 필요 없습니다.",
+  privacy: "이 페이지 자체는 아무것도 전송하지 않습니다. 기록에는 과제 문장, 키 이벤트, 타이밍, 위 환경 정보만 포함됩니다. 제출 전에 확인하고 개인정보는 절대 입력하지 마세요.",
+  taskLabel: "과제 (입력할 내용)",
+  taskHint: "“기록 시작”을 누르고 상자를 클릭한 뒤, 과제를 한 번 수행하고 “중지”를 누르세요.",
+  envNote: "환경 항목은 브라우저에서 자동으로 채워집니다. 확인만 하면 됩니다.",
+  languageLabel: "언어", languageHint: "입력할 언어입니다. ja / ko / zh 중 하나.",
+  osLabel: "OS", osHint: "소프트웨어 쪽 운영체제입니다. 예: iOS 19, Windows 11, macOS 15, Android 16.",
+  browserLabel: "브라우저", browserHint: "기록에 사용하는 브라우저와 버전입니다.",
+  imeLabel: "IME / 키보드 앱", imeHint: "실제로 사용하는 입력기입니다. 예: Microsoft IME, Gboard, iOS 키보드. 브라우저에서 감지할 수 없으니 기본값과 다르면 고쳐 주세요.",
+  deviceLabel: "기기 (선택)", deviceHint: "모델명입니다. 예: iPhone 16, Pixel 9, MacBook Air M3. OS와는 다릅니다. 입력하기 시작하면 후보가 나오니 골라 주세요.",
+  keyboardLabel: "키보드 (선택)", keyboardHint: "내장(built-in), 외장(external), 화면(on-screen) 중 하나.",
+  typeHere: "여기에 입력 (기록 중에만 활성화)",
+  start: "기록 시작", stop: "중지", download: "JSON 다운로드", copy: "JSON 복사", submit: "GitHub로 제출",
+  notRecording: "기록 중이 아닙니다.",
+  recording: "기록 중… 과제를 수행한 뒤 “중지”를 누르세요.",
+  eventsRecorded: "이벤트 {n}개를 기록했습니다. 아래 JSON을 확인하고 제출하세요.",
+  enterMeta: "언어(과제에 맞는 ja / ko / zh), OS, 브라우저, IME를 입력하세요.",
+  copied: "복사했습니다. traces/ 새 파일에 붙여넣거나 “GitHub로 제출”을 사용하세요.",
+  clipboardUnavailable: "클립보드를 사용할 수 없습니다. JSON을 다운로드하거나 미리보기를 선택해 복사하세요.",
+  submitOpened: "트레이스가 채워진 상태로 GitHub를 열었습니다. 확인한 뒤 “Propose new file”에서 풀 리퀘스트를 만드세요.",
+  submitCopied: "트레이스가 길어서 복사했습니다. 열린 GitHub 편집기에 붙여넣으세요.",
+  submitLongNoClipboard: "트레이스가 길고 클립보드도 사용할 수 없습니다. JSON을 다운로드해 GitHub에 업로드하세요.",
+  tasks: {
+    "ja-confirm-then-submit": "일본어: にほん 입력, 日本으로 변환, Enter로 확정 후 Enter 한 번 더",
+    "ja-candidate-select": "일본어: かんじ 입력, Space/숫자로 漢字 선택 후 Enter",
+    "ko-select-then-submit": "한국어: 한 조합 후 Space, 그다음 Enter",
+    "zh-candidate-select": "중국어: nihao 입력, 후보에서 你好 선택 후 Enter",
+    "zh-tap-candidate": "중국어: nihao 입력, 你好 탭 후 Return",
+    "ja-tap-candidate": "일본어: にほん 입력, 日本 탭 후 Return",
+    "ko-return": "한국어: 한 입력 후 Return 한 번",
+    "ja-cancel-composition": "취소: あ 조합 중 Escape",
+    "ja-backspace-composition": "あ 조합 중 Backspace",
+  },
+},
+zh: {
+  title: "IME Event Corpus — 记录页面",
+  intro: "记录你的真实输入法实际发送给浏览器的事件。不同的操作系统、浏览器和键盘组合发送的事件顺序不同，这正是聊天误发送等问题的原因。你的记录会成为其他开发者可以在测试中重放的真实数据。",
+  stepsTitle: "要做什么（约1分钟）",
+  step1: "检查下面的环境字段。它们已自动填好，你只需从建议中选择设备型号，输入法不同时再修改那一项。",
+  step2: "选择一个任务。输入的只是简短的固定任务文本，不要输入个人信息。",
+  step3: "点击“开始记录”，在框中按指示输入一次任务文本，然后点击“停止”。",
+  step4: "检查下面的 JSON，然后点击“通过 GitHub 提交”。GitHub 会打开且文件已填好，提出该文件并创建拉取请求即可，无需下载。",
+  privacy: "本页面本身不会上传任何内容。记录只包含任务文本、按键事件、时间信息和上面的环境字段。提交前请检查，切勿输入个人信息。",
+  taskLabel: "任务（要输入的内容）",
+  taskHint: "点击“开始记录”，点选输入框，完成一次任务，然后点击“停止”。",
+  envNote: "环境字段由浏览器自动填入，只需确认即可。",
+  languageLabel: "语言", languageHint: "你要输入的语言：ja、ko 或 zh。",
+  osLabel: "操作系统", osHint: "软件层面的操作系统，例如 iOS 19、Windows 11、macOS 15、Android 16。",
+  browserLabel: "浏览器", browserHint: "记录所用的浏览器及版本。",
+  imeLabel: "输入法 / 键盘应用", imeHint: "你实际使用的输入法，例如微软拼音、搜狗输入法、Gboard、iOS 键盘。浏览器无法检测，如与默认值不同请修改。",
+  deviceLabel: "设备（可选）", deviceHint: "硬件型号，例如 iPhone 16、Pixel 9、MacBook Air M3。它与操作系统不同。开始输入后会显示候选，点选即可。",
+  keyboardLabel: "键盘（可选）", keyboardHint: "内置（built-in）、外接（external）或屏幕键盘（on-screen）。",
+  typeHere: "在此输入（仅记录时可用）",
+  start: "开始记录", stop: "停止", download: "下载 JSON", copy: "复制 JSON", submit: "通过 GitHub 提交",
+  notRecording: "未在记录。",
+  recording: "记录中… 完成任务后点击“停止”。",
+  eventsRecorded: "已记录 {n} 个事件。检查下面的 JSON 后提交。",
+  enterMeta: "请输入语言（与任务匹配的 ja / ko / zh）、操作系统、浏览器和输入法。",
+  copied: "已复制。粘贴到 traces/ 下的新文件中，或使用“通过 GitHub 提交”。",
+  clipboardUnavailable: "剪贴板不可用。请下载 JSON 或选择预览内容复制。",
+  submitOpened: "已打开 GitHub 且记录已填好。检查后选择 “Propose new file” 并创建拉取请求。",
+  submitCopied: "记录较长，已改为复制。请粘贴到刚打开的 GitHub 编辑器中。",
+  submitLongNoClipboard: "记录较长且剪贴板不可用。请下载 JSON 并上传到 GitHub。",
+  tasks: {
+    "ja-confirm-then-submit": "日语：输入 にほん，转换为 日本，按 Enter 确认，再按一次 Enter",
+    "ja-candidate-select": "日语：输入 かんじ，用空格/数字选择 漢字，然后按 Enter",
+    "ko-select-then-submit": "韩语：组合 한，按空格，再按 Enter",
+    "zh-candidate-select": "中文：输入 nihao，从候选中选择 你好，然后按 Enter",
+    "zh-tap-candidate": "中文：输入 nihao，点选 你好，再按回车",
+    "ja-tap-candidate": "日语：输入 にほん，点选 日本，再按回车",
+    "ko-return": "韩语：输入 한，按一次回车",
+    "ja-cancel-composition": "取消：组合 あ 时按 Escape",
+    "ja-backspace-composition": "组合 あ 时按 Backspace",
+  },
+},
+};
+let uiLang = "en";
+try {
+  const saved = localStorage.getItem("ime-corpus-lang");
+  const nav = (navigator.language || "en").split("-")[0].toLowerCase();
+  uiLang = I18N[saved] ? saved : (I18N[nav] ? nav : "en");
+} catch {
+  const nav = ((navigator && navigator.language) || "en").split("-")[0].toLowerCase();
+  uiLang = I18N[nav] ? nav : "en";
+}
+function t(key, vars) {
+  let text = (I18N[uiLang] && I18N[uiLang][key]) || I18N.en[key] || key;
+  if (vars) for (const [k, v] of Object.entries(vars)) text = text.replace("{" + k + "}", v);
+  return text;
+}
+function applyLang(lang) {
+  if (!I18N[lang]) return;
+  uiLang = lang;
+  try { localStorage.setItem("ime-corpus-lang", lang); } catch {}
+  if (document.documentElement) document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
+  document.title = t("title");
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    const key = el.getAttribute && el.getAttribute("data-i18n");
+    if (key && I18N[uiLang][key]) el.textContent = t(key);
+  }
+  for (const el of document.querySelectorAll("[data-lang]")) {
+    const code = el.getAttribute && el.getAttribute("data-lang");
+    if (el.setAttribute) el.setAttribute("aria-pressed", String(code === lang));
+    if (el.addEventListener && !el.dataset.bound) {
+      el.dataset.bound = "1";
+      el.addEventListener("click", () => applyLang(code));
+    }
+  }
+  const taskSelect = document.getElementById("task");
+  if (taskSelect && taskSelect.options) {
+    for (const option of taskSelect.options) {
+      const label = I18N[uiLang].tasks[option.value];
+      if (label) option.textContent = label;
+    }
+  }
+  for (const id of ["start", "stop", "download", "copy", "submit"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(id);
+  }
+  if (typeof showTask === "function") showTask();
+  const statusEl = document.getElementById("status");
+  if (statusEl && typeof recording !== "undefined" && !recording && !events.length) {
+    statusEl.textContent = t("notRecording");
+  }
+}
 // Auto-fill environment metadata from the browser. The IME itself cannot be
 // detected, so it is a platform default the contributor can correct.
 (function prefillEnvironment() {
@@ -412,7 +644,8 @@ them, and fix the IME/keyboard only if you use a different one.</p>
 
 const tasks = document.getElementById("task");
 function showTask() {
-  document.getElementById("instructions").textContent = tasks.selectedOptions[0].textContent;
+  document.getElementById("instructions").textContent =
+    I18N[uiLang].tasks[tasks.value] || tasks.selectedOptions[0].textContent;
 }
 tasks.addEventListener("change", showTask);
 showTask();
@@ -513,15 +746,15 @@ function buildTrace() {
 function render() {
   out.textContent = recording ? "" : JSON.stringify(trace, null, 2);
   status.textContent = recording
-    ? `Recording… Complete the task, then press Stop.`
-    : `${events.length} events recorded.`;
+    ? t("recording")
+    : t("eventsRecorded", { n: events.length });
 }
 
 buttons.start.addEventListener("click", () => {
   const language = field("language").split("-")[0].toLowerCase();
   if (["language", "browser", "os", "ime"].some(id => !field(id)) ||
       (/^(ja|ko|zh)-/.test(field("task")) && !field("task").startsWith(language + "-"))) {
-    status.textContent = "Enter language (ja, ko or zh for matching tasks), OS, browser and IME.";
+    status.textContent = t("enterMeta");
     return;
   }
   events = [];
@@ -566,10 +799,10 @@ buttons.copy.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(JSON.stringify(trace, null, 2));
   } catch {
-    status.textContent = "Clipboard unavailable. Download JSON or select the preview to copy.";
+    status.textContent = t("clipboardUnavailable");
     return;
   }
-  status.textContent = "Copied. Paste it into a new file under traces/ and open a PR.";
+  status.textContent = t("copied");
 });
 
 buttons.submit.addEventListener("click", async () => {
@@ -579,18 +812,19 @@ buttons.submit.addEventListener("click", async () => {
   const url = `${base}?filename=${encodeURIComponent(filename)}&value=${encodeURIComponent(json)}`;
   if (url.length <= 7500) {
     open(url, "_blank", "noopener");
-    status.textContent = "GitHub opened with the trace filled in. Review it, then choose \u201cPropose new file\u201d and create the pull request.";
+    status.textContent = t("submitOpened");
     return;
   }
   // Too long for a prefilled URL: open the empty form and hand over via clipboard.
   open(`${base}?filename=${encodeURIComponent(filename)}`, "_blank", "noopener");
   try {
     await navigator.clipboard.writeText(json);
-    status.textContent = "Trace is long, so it was copied instead. Paste it into the GitHub editor that just opened.";
+    status.textContent = t("submitCopied");
   } catch {
-    status.textContent = "Trace is long and clipboard is unavailable. Use Download JSON and upload the file on GitHub.";
+    status.textContent = t("submitLongNoClipboard");
   }
 });
+applyLang(uiLang);
 </script>
 </body>
 </html>
