@@ -98,3 +98,9 @@ GitHub Actions `macos-latest` VM for task `ja-confirm-then-submit`
   entirely by AppleScript (`open -a Safari <localhost url>` +
   `do JavaScript` for fields/Start/focus/read/Stop), strategies
   tis-kana then Ctrl+Space cycle.
+- Run 8: Chrome reproduced a 4th time. Safari AppleScript
+  `do JavaScript` also wedges (20 s timeout, exit 1, no stderr) on
+  this VM, as did safaridriver WebDriver navigate/JS in runs 1-7.
+  Safari trace not obtained; Chrome trace is committed and the
+  workflow reproduces it. Further Safari work would need a different
+  read-back channel than WebDriver/AppleScript JS.
